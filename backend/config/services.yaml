@@ -10,6 +10,9 @@ parameters:
     # Comma-separated OpenRouter model slugs. The first model is preferred and
     # later models are fallbacks, so keep the generic "openrouter/free" last.
     env(OPENROUTER_MODELS): 'openrouter/free'
+    # Chat agent models. The first model that answers wins for the turn; later
+    # entries are fallbacks, so keep the generic "openrouter/free" last.
+    env(OPENROUTER_CHAT_MODELS): 'nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3-ultra-550b-a55b:free,stealth/crouton-alpha,openrouter/free'
 
 services:
     # default configuration for services in *this* file
@@ -28,6 +31,30 @@ services:
         arguments:
             $apiKey: '%env(OPENROUTER_API_KEY)%'
             $models: '%env(csv:OPENROUTER_MODELS)%'
+
+    App\Ai\ChatAgent:
+        arguments:
+            $apiKey: '%env(OPENROUTER_API_KEY)%'
+            $models: '%env(csv:OPENROUTER_CHAT_MODELS)%'
+
+    # Explicit tool catalog: the same list feeds the chat agent today and can
+    # be bridged to an MCP endpoint in Phase 2.
+    App\Ai\Tool\ToolRegistry:
+        arguments:
+            $tools:
+                - '@App\Ai\Tool\SearchPeopleTool'
+                - '@App\Ai\Tool\GetPersonTool'
+                - '@App\Ai\Tool\SearchCompaniesTool'
+                - '@App\Ai\Tool\SearchJobsTool'
+                - '@App\Ai\Tool\GetJobTool'
+                - '@App\Ai\Tool\ListJobActivitiesTool'
+                - '@App\Ai\Tool\GetJobActivityTool'
+                - '@App\Ai\Tool\CreatePersonTool'
+                - '@App\Ai\Tool\UpdatePersonTool'
+                - '@App\Ai\Tool\CreateContactTool'
+                - '@App\Ai\Tool\UpdateContactTool'
+                - '@App\Ai\Tool\CreateJobActivityTool'
+                - '@App\Ai\Tool\UpdateJobActivityTool'
 
     App\Service\OneDriveClient:
         arguments:

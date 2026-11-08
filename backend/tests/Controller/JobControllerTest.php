@@ -13,6 +13,7 @@ use App\Enum\JobStatus;
 use App\Repository\CompanyRepository;
 use App\Repository\JobRepository;
 use App\Repository\JobSearchRepository;
+use App\Service\CompanyResolver;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -25,7 +26,7 @@ final class JobControllerTest extends ControllerTestCase
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('findByJobSearch')->with(4)->willReturn([$job]);
 
-        $controller = new JobController($jobRepository, $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->jobController($jobRepository, $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->index(4);
@@ -46,7 +47,7 @@ final class JobControllerTest extends ControllerTestCase
         $searchRepository = $this->createMock(JobSearchRepository::class);
         $searchRepository->method('find')->with(4)->willReturn($search);
 
-        $controller = new JobController($this->createMock(JobRepository::class), $searchRepository, $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->jobController($this->createMock(JobRepository::class), $searchRepository, $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->index(4);
@@ -66,7 +67,7 @@ final class JobControllerTest extends ControllerTestCase
         });
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new JobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $entityManager);
+        $controller = $this->jobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $entityManager);
         $this->bindController($controller);
 
         $response = $controller->create(4, $this->jsonRequest('POST', '/api/job-searches/4/jobs', [
@@ -98,7 +99,7 @@ final class JobControllerTest extends ControllerTestCase
             $persisted = $entity;
         });
 
-        $controller = new JobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $entityManager);
+        $controller = $this->jobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $entityManager);
         $this->bindController($controller);
 
         $controller->create(4, $this->jsonRequest('POST', '/api/job-searches/4/jobs', [
@@ -116,7 +117,7 @@ final class JobControllerTest extends ControllerTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->never())->method('persist');
 
-        $controller = new JobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $entityManager);
+        $controller = $this->jobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $entityManager);
         $this->bindController($controller);
 
         $response = $controller->create(4, $this->jsonRequest('POST', '/api/job-searches/4/jobs', [
@@ -132,7 +133,7 @@ final class JobControllerTest extends ControllerTestCase
     {
         $search = $this->createJobSearch(4);
 
-        $controller = new JobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->jobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->create(4, $this->jsonRequest('POST', '/api/job-searches/4/jobs', [
@@ -159,7 +160,7 @@ final class JobControllerTest extends ControllerTestCase
         $companyRepository = $this->createMock(CompanyRepository::class);
         $companyRepository->method('findByNameForUser')->with('Globex', $this->user->getId())->willReturn(null);
 
-        $controller = new JobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $companyRepository, $entityManager);
+        $controller = $this->jobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $companyRepository, $entityManager);
         $this->bindController($controller);
 
         $response = $controller->create(4, $this->jsonRequest('POST', '/api/job-searches/4/jobs', [
@@ -193,7 +194,7 @@ final class JobControllerTest extends ControllerTestCase
         $companyRepository = $this->createMock(CompanyRepository::class);
         $companyRepository->method('findByNameForUser')->with('Globex', $this->user->getId())->willReturn($company);
 
-        $controller = new JobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $companyRepository, $entityManager);
+        $controller = $this->jobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $companyRepository, $entityManager);
         $this->bindController($controller);
 
         $controller->create(4, $this->jsonRequest('POST', '/api/job-searches/4/jobs', [
@@ -212,7 +213,7 @@ final class JobControllerTest extends ControllerTestCase
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('find')->with(9)->willReturn($job);
 
-        $controller = new JobController($jobRepository, $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->jobController($jobRepository, $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->show(9);
@@ -231,7 +232,7 @@ final class JobControllerTest extends ControllerTestCase
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('find')->with(9)->willReturn($job);
 
-        $controller = new JobController($jobRepository, $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->jobController($jobRepository, $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->show(9);
@@ -250,7 +251,7 @@ final class JobControllerTest extends ControllerTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new JobController($jobRepository, $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $entityManager);
+        $controller = $this->jobController($jobRepository, $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $entityManager);
         $this->bindController($controller);
 
         $response = $controller->update(9, $this->jsonRequest('PATCH', '/api/jobs/9', [
@@ -277,7 +278,7 @@ final class JobControllerTest extends ControllerTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->never())->method('flush');
 
-        $controller = new JobController($jobRepository, $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $entityManager);
+        $controller = $this->jobController($jobRepository, $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $entityManager);
         $this->bindController($controller);
 
         $response = $controller->update(9, $this->jsonRequest('PATCH', '/api/jobs/9', ['title' => '  ']));
@@ -303,7 +304,7 @@ final class JobControllerTest extends ControllerTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new JobController($jobRepository, $this->searchRepositoryWith($search), $companyRepository, $entityManager);
+        $controller = $this->jobController($jobRepository, $this->searchRepositoryWith($search), $companyRepository, $entityManager);
         $this->bindController($controller);
 
         $controller->update(9, $this->jsonRequest('PATCH', '/api/jobs/9', ['company' => 'Newco']));
@@ -323,13 +324,22 @@ final class JobControllerTest extends ControllerTestCase
         $entityManager->expects($this->once())->method('remove')->with($job);
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new JobController($jobRepository, $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $entityManager);
+        $controller = $this->jobController($jobRepository, $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $entityManager);
         $this->bindController($controller);
 
         $response = $controller->delete(9);
 
         $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
         $this->assertTrue($this->decodeJson($response)['success']);
+    }
+
+    private function jobController(
+        JobRepository $jobRepository,
+        JobSearchRepository $jobSearchRepository,
+        CompanyRepository $companyRepository,
+        EntityManagerInterface $entityManager,
+    ): JobController {
+        return new JobController($jobRepository, $jobSearchRepository, new CompanyResolver($companyRepository, $entityManager), $entityManager);
     }
 
     private function searchRepositoryWith(?JobSearch $search): JobSearchRepository

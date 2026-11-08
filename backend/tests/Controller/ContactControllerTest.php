@@ -9,6 +9,7 @@ use App\Entity\Contact;
 use App\Entity\Person;
 use App\Repository\ContactRepository;
 use App\Repository\PersonRepository;
+use App\Service\ContactService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -22,7 +23,7 @@ final class ContactControllerTest extends ControllerTestCase
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('find')->with(5)->willReturn($person);
 
-        $controller = new ContactController($this->createMock(ContactRepository::class), $personRepository, $this->createMock(EntityManagerInterface::class));
+        $controller = $this->contactController($this->createMock(ContactRepository::class), $personRepository, $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->index(5);
@@ -42,7 +43,7 @@ final class ContactControllerTest extends ControllerTestCase
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('find')->with(5)->willReturn($person);
 
-        $controller = new ContactController($this->createMock(ContactRepository::class), $personRepository, $this->createMock(EntityManagerInterface::class));
+        $controller = $this->contactController($this->createMock(ContactRepository::class), $personRepository, $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->index(5);
@@ -64,7 +65,7 @@ final class ContactControllerTest extends ControllerTestCase
         });
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new ContactController($this->createMock(ContactRepository::class), $personRepository, $entityManager);
+        $controller = $this->contactController($this->createMock(ContactRepository::class), $personRepository, $entityManager);
         $this->bindController($controller);
 
         $response = $controller->create(5, $this->jsonRequest('POST', '/api/people/5/contacts', [
@@ -93,7 +94,7 @@ final class ContactControllerTest extends ControllerTestCase
             $persisted = $entity;
         });
 
-        $controller = new ContactController($this->createMock(ContactRepository::class), $personRepository, $entityManager);
+        $controller = $this->contactController($this->createMock(ContactRepository::class), $personRepository, $entityManager);
         $this->bindController($controller);
 
         $controller->create(5, $this->jsonRequest('POST', '/api/people/5/contacts', ['date' => '2026-09-27']));
@@ -112,7 +113,7 @@ final class ContactControllerTest extends ControllerTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->never())->method('persist');
 
-        $controller = new ContactController($this->createMock(ContactRepository::class), $personRepository, $entityManager);
+        $controller = $this->contactController($this->createMock(ContactRepository::class), $personRepository, $entityManager);
         $this->bindController($controller);
 
         $response = $controller->create(5, $this->jsonRequest('POST', '/api/people/5/contacts', ['date' => 'not-a-date']));
@@ -128,7 +129,7 @@ final class ContactControllerTest extends ControllerTestCase
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('find')->with(5)->willReturn($person);
 
-        $controller = new ContactController($this->createMock(ContactRepository::class), $personRepository, $this->createMock(EntityManagerInterface::class));
+        $controller = $this->contactController($this->createMock(ContactRepository::class), $personRepository, $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->create(5, $this->jsonRequest('POST', '/api/people/5/contacts', ['date' => '2026-09-27']));
@@ -149,7 +150,7 @@ final class ContactControllerTest extends ControllerTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new ContactController($contactRepository, $personRepository, $entityManager);
+        $controller = $this->contactController($contactRepository, $personRepository, $entityManager);
         $this->bindController($controller);
 
         $response = $controller->update(5, 8, $this->jsonRequest('PATCH', '/api/people/5/contacts/8', [
@@ -174,7 +175,7 @@ final class ContactControllerTest extends ControllerTestCase
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('find')->with(5)->willReturn($person);
 
-        $controller = new ContactController($contactRepository, $personRepository, $this->createMock(EntityManagerInterface::class));
+        $controller = $this->contactController($contactRepository, $personRepository, $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->update(5, 8, $this->jsonRequest('PATCH', '/api/people/5/contacts/8', ['date' => 'nope']));
@@ -193,7 +194,7 @@ final class ContactControllerTest extends ControllerTestCase
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('find')->willReturn(null);
 
-        $controller = new ContactController($contactRepository, $personRepository, $this->createMock(EntityManagerInterface::class));
+        $controller = $this->contactController($contactRepository, $personRepository, $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->update(9, 8, $this->jsonRequest('PATCH', '/api/people/9/contacts/8', ['description' => 'Nope']));
@@ -216,7 +217,7 @@ final class ContactControllerTest extends ControllerTestCase
         $entityManager->expects($this->once())->method('remove')->with($contact);
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new ContactController($contactRepository, $personRepository, $entityManager);
+        $controller = $this->contactController($contactRepository, $personRepository, $entityManager);
         $this->bindController($controller);
 
         $response = $controller->delete(5, 8);
@@ -233,11 +234,19 @@ final class ContactControllerTest extends ControllerTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->never())->method('remove');
 
-        $controller = new ContactController($contactRepository, $this->createMock(PersonRepository::class), $entityManager);
+        $controller = $this->contactController($contactRepository, $this->createMock(PersonRepository::class), $entityManager);
         $this->bindController($controller);
 
         $response = $controller->delete(5, 8);
 
         $this->assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
+    }
+
+    private function contactController(
+        ContactRepository $contactRepository,
+        PersonRepository $personRepository,
+        EntityManagerInterface $entityManager,
+    ): ContactController {
+        return new ContactController($contactRepository, $personRepository, new ContactService($entityManager), $entityManager);
     }
 }

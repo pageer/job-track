@@ -1,0 +1,12 @@
+framework:
+    rate_limiter:
+        # Assistant turns are expensive (several OpenRouter calls each), so cap
+        # them per user. State lives in the default cache pool.
+        ai_chat_hour:
+            policy: sliding_window
+            limit: 20
+            interval: '1 hour'
+        ai_chat_day:
+            policy: sliding_window
+            limit: 100
+            interval: '1 day'
