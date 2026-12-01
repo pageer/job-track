@@ -1250,6 +1250,7 @@ a:hover {
 
 .collapsible-preview {
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .collapsible-collapsed {
@@ -1486,6 +1487,61 @@ a:hover {
   font-size: 0.9rem;
 }
 
+.accomplishment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.accomplishment-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.accomplishment-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  min-width: 0;
+}
+
+.accomplishment-date {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.accomplishment-company {
+  color: var(--color-text-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.accomplishment-description {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.accomplishment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .form-hint {
   margin: 0 0 0.75rem;
   color: var(--color-text-muted);
@@ -1634,6 +1690,32 @@ a:hover {
   .nav-backdrop {
     display: block;
   }
+
+  /* Stack activity cards: title, details, then hours + actions at the bottom. */
+  .activity-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .activity-card .card-title-row {
+    display: contents;
+  }
+
+  .activity-card .activity-actions {
+    order: 1;
+    justify-content: flex-end;
+    margin-top: 0.6rem;
+  }
+
+  /* Put application links on their own line under the label on small screens. */
+  .detail-row-stack {
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .detail-row-stack .detail-label {
+    flex: 0 0 auto;
+  }
 }
 
 .page-toolbar-wrap {
@@ -1648,6 +1730,7 @@ a:hover {
 .detail-value {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .break-word {

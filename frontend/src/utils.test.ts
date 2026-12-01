@@ -5,6 +5,8 @@ import {
   toDateInputValue,
   toDateTimeInputValue,
   formatFileSize,
+  hasVisibleHtmlText,
+  onlyLinkHref,
 } from './utils';
 
 describe('formatDate', () => {
@@ -119,5 +121,70 @@ describe('formatFileSize', () => {
   it('formats megabytes with one decimal', () => {
     expect(formatFileSize(1024 * 1024)).toBe('1.0 MB');
     expect(formatFileSize(3.5 * 1024 * 1024)).toBe('3.5 MB');
+  });
+});
+
+describe('hasVisibleHtmlText', () => {
+  it('treats missing or empty values as empty', () => {
+    expect(hasVisibleHtmlText(null)).toBe(false);
+    expect(hasVisibleHtmlText(undefined)).toBe(false);
+    expect(hasVisibleHtmlText('')).toBe(false);
+  });
+
+  it('ignores markup and whitespace-only content', () => {
+    expect(hasVisibleHtmlText('<p></p>')).toBe(false);
+    expect(hasVisibleHtmlText('<p><br></p>')).toBe(false);
+    expect(hasVisibleHtmlText('<p> &nbsp; </p>')).toBe(false);
+    expect(hasVisibleHtmlText('<!-- comment -->')).toBe(false);
+  });
+
+  it('detects real text', () => {
+    expect(hasVisibleHtmlText('<p>Hello</p>')).toBe(true);
+    expect(hasVisibleHtmlText('Hello')).toBe(true);
+  });
+
+  it('treats embedded media as visible', () => {
+    expect(hasVisibleHtmlText('<p><img src="letter.png"></p>')).toBe(true);
+  });
+});
+
+describe('onlyLinkHref', () => {
+  it('returns the href for a link-only value', () => {
+    expect(
+      onlyLinkHref(
+        '<p><a href="https://example.com/letter.pdf">https://example.com/letter.pdf</a></p>',
+      ),
+    ).toBe('https://example.com/letter.pdf');
+  });
+
+  it('ignores surrounding whitespace and empty paragraphs', () => {
+    expect(
+      onlyLinkHref(
+        '<p></p><p> <a href="https://example.com/letter.pdf">link</a> </p><p><br></p>',
+      ),
+    ).toBe('https://example.com/letter.pdf');
+  });
+
+  it('returns null when there is text outside the link', () => {
+    expect(
+      onlyLinkHref(
+        '<p>See <a href="https://example.com/letter.pdf">my letter</a></p>',
+      ),
+    ).toBeNull();
+  });
+
+  it('returns null for multiple links', () => {
+    expect(
+      onlyLinkHref(
+        '<p><a href="https://a.example">A</a> <a href="https://b.example">B</a></p>',
+      ),
+    ).toBeNull();
+  });
+
+  it('returns null without a usable link', () => {
+    expect(onlyLinkHref(null)).toBeNull();
+    expect(onlyLinkHref('<p>Just text</p>')).toBeNull();
+    expect(onlyLinkHref('<p><a href=" ">blank</a></p>')).toBeNull();
+    expect(onlyLinkHref('<p><img src="letter.png"></p>')).toBeNull();
   });
 });
