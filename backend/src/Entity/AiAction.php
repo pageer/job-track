@@ -18,8 +18,11 @@ class AiAction
     #[ORM\Column]
     private ?int $id = null;
 
+    /**
+     * Null for MCP tool calls, which happen without a chat conversation.
+     */
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
     private ?AiConversation $conversation = null;
 
     #[ORM\ManyToOne]

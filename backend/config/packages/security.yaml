@@ -12,6 +12,15 @@ security:
         dev:
             pattern: ^/(_profiler|_wdt|assets|build)/
             security: false
+        mcp:
+            # MCP endpoint: bearer-token auth (see ApiTokenAuthenticator), not
+            # the session cookie the SPA uses. Stateless — no session is read
+            # or written on /mcp.
+            pattern: ^/mcp
+            stateless: true
+            provider: app_user_provider
+            custom_authenticator: App\Security\ApiTokenAuthenticator
+            entry_point: App\Security\ApiTokenAuthenticator
         main:
             lazy: true
             provider: app_user_provider
@@ -24,6 +33,8 @@ security:
     access_control:
         - { path: ^/api/(auth/login|setup), roles: PUBLIC_ACCESS }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
+        # The /mcp firewall authenticates with bearer tokens; the entry point
+        # itself answers 401, so no role rule is needed here.
         - { path: ^/setup, roles: PUBLIC_ACCESS }
         - { path: ^/, roles: PUBLIC_ACCESS }
 

@@ -37,8 +37,8 @@ services:
             $apiKey: '%env(OPENROUTER_API_KEY)%'
             $models: '%env(csv:OPENROUTER_CHAT_MODELS)%'
 
-    # Explicit tool catalog: the same list feeds the chat agent today and can
-    # be bridged to an MCP endpoint in Phase 2.
+    # Explicit tool catalog: the same list feeds the chat agent and is bridged
+    # to the MCP endpoint by App\Mcp\McpToolLoader.
     App\Ai\Tool\ToolRegistry:
         arguments:
             $tools:
@@ -47,6 +47,7 @@ services:
                 - '@App\Ai\Tool\SearchCompaniesTool'
                 - '@App\Ai\Tool\SearchJobsTool'
                 - '@App\Ai\Tool\GetJobTool'
+                - '@App\Ai\Tool\UpdateJobTool'
                 - '@App\Ai\Tool\ListJobActivitiesTool'
                 - '@App\Ai\Tool\GetJobActivityTool'
                 - '@App\Ai\Tool\CreatePersonTool'

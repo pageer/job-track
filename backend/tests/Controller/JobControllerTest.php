@@ -14,6 +14,7 @@ use App\Repository\CompanyRepository;
 use App\Repository\JobRepository;
 use App\Repository\JobSearchRepository;
 use App\Service\CompanyResolver;
+use App\Service\JobService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -339,7 +340,9 @@ final class JobControllerTest extends ControllerTestCase
         CompanyRepository $companyRepository,
         EntityManagerInterface $entityManager,
     ): JobController {
-        return new JobController($jobRepository, $jobSearchRepository, new CompanyResolver($companyRepository, $entityManager), $entityManager);
+        $companyResolver = new CompanyResolver($companyRepository, $entityManager);
+
+        return new JobController($jobRepository, $jobSearchRepository, $companyResolver, new JobService($companyResolver), $entityManager);
     }
 
     private function searchRepositoryWith(?JobSearch $search): JobSearchRepository

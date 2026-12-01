@@ -1,0 +1,7 @@
+# Production-only security rules.
+security:
+    access_control:
+        # The MCP endpoint is reachable from the public internet, so require
+        # HTTPS there. Local development (config/packages/security.yaml) keeps
+        # plain HTTP so the PHP dev server works without certificates.
+        - { path: ^/mcp, requires_channel: https }

@@ -10,3 +10,16 @@ framework:
             policy: sliding_window
             limit: 100
             interval: '1 day'
+        # Brute-force defense for MCP bearer-token auth. Tokens are 256-bit
+        # random, so this is defense-in-depth against credential stuffing and
+        # log spam: once an IP burns the window it answers 429 until it slides.
+        mcp_auth_fail:
+            policy: fixed_window
+            limit: 20
+            interval: '15 minutes'
+        # Per-user cap on MCP tool executions — each is one DB-backed call, far
+        # cheaper than an assistant turn, but the endpoint is internet-facing.
+        mcp_tool_hour:
+            policy: sliding_window
+            limit: 120
+            interval: '1 hour'

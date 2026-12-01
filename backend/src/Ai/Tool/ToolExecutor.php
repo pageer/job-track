@@ -24,11 +24,14 @@ class ToolExecutor
     }
 
     /**
+     * Runs one tool call inside its own transaction and records audit rows.
+     *
      * @param array<string, mixed> $args
+     * @param ?AiConversation      $conversation null for MCP calls, which run without a chat conversation
      *
      * @return array{content: string, actions: list<AiAction>}
      */
-    public function execute(Tool $tool, User $user, AiConversation $conversation, string $turnId, array $args): array
+    public function execute(Tool $tool, User $user, ?AiConversation $conversation, string $turnId, array $args): array
     {
         try {
             return $this->entityManager->wrapInTransaction(function () use ($tool, $user, $conversation, $turnId, $args): array {

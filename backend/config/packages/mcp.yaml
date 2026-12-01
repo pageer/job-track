@@ -1,0 +1,27 @@
+mcp:
+    servers:
+        default:
+            name: job-track
+            version: '1.0.0'
+            description: 'MCP tools for the job-track job application tracker.'
+            # Tools are registered programmatically by App\Mcp\McpToolLoader,
+            # which bridges the same tool catalog the AI chat agent uses.
+            registry: '*'
+
+            http:
+                path: /mcp
+                # The endpoint is internet-facing and gated by bearer tokens,
+                # not by hostnames. The SDK default (localhost only) would lock
+                # remote clients out; set an array of hostnames instead if you
+                # ever want the DNS-rebinding check back.
+                allowed_hosts: false
+
+            transports:
+                stdio: false
+                http: true
+
+            # Session state lives in var/cache — the endpoint is effectively
+            # stateless (each tools/call is independent), the store only backs
+            # the MCP session id and the handshake-era protocol.
+            session:
+                store: file

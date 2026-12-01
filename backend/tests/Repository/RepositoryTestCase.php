@@ -233,7 +233,7 @@ abstract class RepositoryTestCase extends TestCase
         $this->entityManager->flush();
     }
 
-    private function persistAndFlush(object $entity): void
+    protected function persistAndFlush(object $entity): void
     {
         $this->entityManager->persist($entity);
         $this->entityManager->flush();

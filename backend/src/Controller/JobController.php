@@ -8,7 +8,9 @@ use App\Entity\User;
 use App\Enum\JobStatus;
 use App\Repository\JobRepository;
 use App\Repository\JobSearchRepository;
+use App\Exception\DomainValidationException;
 use App\Service\CompanyResolver;
+use App\Service\JobService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -22,6 +24,7 @@ class JobController extends AbstractController
         private JobRepository $jobRepository,
         private JobSearchRepository $jobSearchRepository,
         private CompanyResolver $companyResolver,
+        private JobService $jobService,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -98,41 +101,13 @@ class JobController extends AbstractController
             return $this->json(['error' => 'Job not found.'], Response::HTTP_NOT_FOUND);
         }
 
-        $data = $request->toArray();
+        /** @var User $user */
+        $user = $this->getUser();
 
-        if (array_key_exists('title', $data)) {
-            $title = trim((string) $data['title']);
-            if ('' === $title) {
-                return $this->json(['error' => 'A title is required.'], Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-            $job->setTitle($title);
-        }
-
-        if (array_key_exists('company', $data)) {
-            $company = trim((string) $data['company']);
-            if ('' === $company) {
-                return $this->json(['error' => 'A company is required.'], Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-            /** @var User $user */
-            $user = $this->getUser();
-            $job->setCompany($company);
-            $job->setCompanyRef($this->companyResolver->findOrCreate($user, $company));
-        }
-
-        if (array_key_exists('status', $data)) {
-            $status = $this->parseStatus($data['status']);
-            if (null === $status) {
-                return $this->json(['error' => sprintf('Invalid status. Allowed values: %s.', implode(', ', JobStatus::values()))], Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-            $job->setStatus($status);
-        }
-
-        if (array_key_exists('descriptionHtml', $data)) {
-            $job->setDescriptionHtml($this->nullableString($data['descriptionHtml']));
-        }
-
-        if (array_key_exists('descriptionUrl', $data)) {
-            $job->setDescriptionUrl($this->nullableString($data['descriptionUrl']));
+        try {
+            $this->jobService->update($job, $user, $request->toArray());
+        } catch (DomainValidationException $exception) {
+            return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         $this->entityManager->flush();
