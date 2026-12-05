@@ -50,6 +50,7 @@ const action: AiAction = {
   operation: 'create',
   entityType: 'contact',
   entityId: 9,
+  targetId: null,
   summary: 'Added a contact with Jane Doe',
   changes: [],
   createdAt: '2026-11-07T10:00:01+00:00',
@@ -174,6 +175,41 @@ describe('AssistantPage', () => {
     expect(post).toHaveBeenCalledWith('/api/ai/chat', {
       conversationId: null,
       message: 'Hello there',
+    });
+  });
+
+  it('keeps the conversation selected when a mid-turn send fails', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(list);
+    const post = vi
+      .spyOn(api, 'post')
+      .mockRejectedValueOnce(
+        new ApiError(502, 'OpenRouter could not answer.', {
+          conversationId: 12,
+        }),
+      )
+      .mockResolvedValueOnce(turn);
+
+    renderPage();
+
+    const composer = await screen.findByLabelText('Message the assistant');
+    fireEvent.change(composer, { target: { value: 'Do the thing' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('OpenRouter could not answer.'),
+      ).toBeInTheDocument();
+    });
+
+    // The retry must continue the failed conversation, not start a new one.
+    fireEvent.change(composer, { target: { value: 'Try again' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => {
+      expect(post).toHaveBeenLastCalledWith('/api/ai/chat', {
+        conversationId: 12,
+        message: 'Try again',
+      });
     });
   });
 

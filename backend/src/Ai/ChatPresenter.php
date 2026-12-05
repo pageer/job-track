@@ -71,7 +71,7 @@ final class ChatPresenter
     }
 
     /**
-     * @return array{id: int|null, turnId: string, toolName: string, operation: string, entityType: string, entityId: int|null, summary: string, changes: list<array{field: string, before: mixed, after: mixed}>, createdAt: string}
+     * @return array{id: int|null, turnId: string, toolName: string, operation: string, entityType: string, entityId: int|null, targetId: int|null, summary: string, changes: list<array{field: string, before: mixed, after: mixed}>, createdAt: string}
      */
     public static function action(AiAction $action): array
     {
@@ -82,6 +82,7 @@ final class ChatPresenter
             'operation' => $action->getOperation()->value,
             'entityType' => $action->getEntityType(),
             'entityId' => $action->getEntityId(),
+            'targetId' => $action->getTargetId(),
             'summary' => $action->getSummary(),
             'changes' => $action->getChanges(),
             'createdAt' => $action->getCreatedAt()->format(\DateTimeInterface::ATOM),

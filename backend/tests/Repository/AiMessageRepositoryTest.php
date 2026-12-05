@@ -34,8 +34,32 @@ final class AiMessageRepositoryTest extends RepositoryTestCase
 
         $repository = new AiMessageRepository($this->registry);
 
-        $this->assertCount(1, $repository->findForConversation((int) $conversation->getId(), 1));
+        $limited = $repository->findForConversation((int) $conversation->getId(), 1);
+        $this->assertCount(1, $limited);
+        $this->assertSame(
+            'First answer',
+            $limited[0]->getContent(),
+            'The limit must keep the newest message, not the oldest.',
+        );
         $this->assertCount(1, $repository->findForConversation((int) $conversation->getId(), 0));
+    }
+
+    public function testFindForConversationKeepsTheNewestMessagesWhenTheConversationOverflows(): void
+    {
+        $user = $this->createUser();
+        $conversation = $this->createAiConversation($user);
+        for ($i = 1; $i <= 5; $i++) {
+            $this->createAiMessage($conversation, AiMessageRole::User, "turn-$i", "Question $i");
+        }
+        $newest = $this->createAiMessage($conversation, AiMessageRole::User, 'turn-9', 'Question 9');
+
+        $repository = new AiMessageRepository($this->registry);
+
+        $result = $repository->findForConversation((int) $conversation->getId(), 3);
+        $this->assertCount(3, $result);
+        $this->assertSame('Question 4', $result[0]->getContent());
+        $this->assertSame('Question 9', $result[2]->getContent());
+        $this->assertSame($newest->getId(), $result[2]->getId());
     }
 
     public function testFindForTurnReturnsMessagesOfThatTurn(): void

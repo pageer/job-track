@@ -18,6 +18,7 @@ final class ActionDraft
         public readonly ?int $entityId,
         public readonly string $summary,
         public readonly array $changes = [],
+        public readonly ?int $targetId = null,
     ) {
     }
 }

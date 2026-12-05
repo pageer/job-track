@@ -152,6 +152,25 @@ final class AiChatControllerTest extends ControllerTestCase
         $this->assertSame('OpenRouter is not configured.', $this->decodeJson($response)['error']);
     }
 
+    public function testChatErrorCarriesTheConversationIdSoClientsCanContinue(): void
+    {
+        $agent = $this->createMock(ChatAgent::class);
+        $agent->method('send')->willThrowException(
+            ChatException::upstream('OpenRouter could not answer.')
+                ->withConversationId(12),
+        );
+
+        $controller = $this->controller($agent, $this->createMock(ChatRateLimiter::class), $this->createMock(ConversationManager::class));
+        $this->bindController($controller);
+
+        $response = $controller->chat($this->jsonRequest('POST', '/api/ai/chat', ['message' => 'Hello']));
+
+        $this->assertSame(Response::HTTP_BAD_GATEWAY, $response->getStatusCode());
+        $data = $this->decodeJson($response);
+        $this->assertSame('OpenRouter could not answer.', $data['error']);
+        $this->assertSame(12, $data['conversationId']);
+    }
+
     public function testChatReturnsTheRateLimitWithRetryAfter(): void
     {
         $agent = $this->createMock(ChatAgent::class);

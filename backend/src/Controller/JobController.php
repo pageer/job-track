@@ -11,6 +11,7 @@ use App\Repository\JobSearchRepository;
 use App\Exception\DomainValidationException;
 use App\Service\CompanyResolver;
 use App\Service\JobService;
+use App\Service\WebUrl;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -64,6 +65,12 @@ class JobController extends AbstractController
             }
         }
 
+        try {
+            $descriptionUrl = WebUrl::requireValid($data['descriptionUrl'] ?? null);
+        } catch (DomainValidationException $exception) {
+            return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
         /** @var User $user */
         $user = $this->getUser();
 
@@ -74,7 +81,7 @@ class JobController extends AbstractController
         $job->setCompanyRef($this->companyResolver->findOrCreate($user, $company));
         $job->setStatus($status);
         $job->setDescriptionHtml($this->nullableString($data['descriptionHtml'] ?? null));
-        $job->setDescriptionUrl($this->nullableString($data['descriptionUrl'] ?? null));
+        $job->setDescriptionUrl($descriptionUrl);
 
         $this->entityManager->persist($job);
         $this->entityManager->flush();

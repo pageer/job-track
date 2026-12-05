@@ -68,6 +68,7 @@ final class CreateJobNoteTool implements Tool
                 $note->getId(),
                 sprintf('Added a note to job %s at %s', $job->getTitle(), $job->getCompany()),
                 [['field' => 'content', 'before' => null, 'after' => $content]],
+                $job->getId(),
             )],
         );
     }

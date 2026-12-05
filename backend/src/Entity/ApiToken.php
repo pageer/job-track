@@ -32,7 +32,7 @@ class ApiToken
     /**
      * Hex SHA-256 of the plaintext token; the lookup key for authentication.
      */
-    #[ORM\Column(length: 64, unique: true)]
+    #[ORM\Column(length: 64, unique: true, options: ['fixed' => true])]
     private ?string $tokenHash = null;
 
     /**

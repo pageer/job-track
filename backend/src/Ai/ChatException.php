@@ -20,8 +20,24 @@ final class ChatException extends \RuntimeException
         private readonly int $statusCode = 502,
         private readonly bool $retryable = false,
         private readonly ?int $retryAfterSeconds = null,
+        private readonly ?int $conversationId = null,
     ) {
         parent::__construct($message);
+    }
+
+    /**
+     * Copy of this exception carrying the conversation a failed turn wrote to,
+     * so clients can continue it instead of starting over.
+     */
+    public function withConversationId(int $conversationId): self
+    {
+        return new self(
+            $this->getMessage(),
+            $this->statusCode,
+            $this->retryable,
+            $this->retryAfterSeconds,
+            $conversationId,
+        );
     }
 
     public static function invalid(string $message): self
@@ -67,5 +83,10 @@ final class ChatException extends \RuntimeException
     public function getRetryAfterSeconds(): ?int
     {
         return $this->retryAfterSeconds;
+    }
+
+    public function getConversationId(): ?int
+    {
+        return $this->conversationId;
     }
 }

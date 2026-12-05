@@ -74,6 +74,7 @@ final class ChatPresenterTest extends TestCase
             ->setOperation(AiActionOperation::Create)
             ->setEntityType('contact')
             ->setEntityId(9)
+            ->setTargetId(4)
             ->setSummary('Added a contact with Jane Doe')
             ->setChanges([['field' => 'description', 'before' => null, 'after' => 'Intro call']]);
 
@@ -85,8 +86,17 @@ final class ChatPresenterTest extends TestCase
         $this->assertSame('create', $presented['operation']);
         $this->assertSame('contact', $presented['entityType']);
         $this->assertSame(9, $presented['entityId']);
+        $this->assertSame(4, $presented['targetId']);
         $this->assertSame('Added a contact with Jane Doe', $presented['summary']);
         $this->assertSame([['field' => 'description', 'before' => null, 'after' => 'Intro call']], $presented['changes']);
+    }
+
+    public function testActionSummaryIsTruncatedToTheColumnLimit(): void
+    {
+        $action = new AiAction();
+        $action->setSummary(str_repeat('あ', 300));
+
+        $this->assertSame(255, mb_strlen($action->getSummary()));
     }
 
     public function testTurnCombinesConversationMessagesAndActions(): void

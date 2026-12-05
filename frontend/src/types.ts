@@ -223,6 +223,7 @@ export interface AiAction {
   operation: AiActionOperation;
   entityType: string;
   entityId: number | null;
+  targetId: number | null;
   summary: string;
   changes: AiActionChange[];
   createdAt: string;

@@ -73,6 +73,7 @@ final class UpdateJobNoteTool implements Tool
                 $note->getId(),
                 sprintf('Updated a note on job %s at %s', $job->getTitle(), $job->getCompany()),
                 [['field' => 'content', 'before' => $before, 'after' => $after]],
+                $job->getId(),
             )],
         );
     }

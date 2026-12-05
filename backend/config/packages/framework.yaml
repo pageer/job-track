@@ -2,6 +2,13 @@
 framework:
     secret: '%env(APP_SECRET)%'
 
+    # Reverse-proxy support (optional): set TRUSTED_PROXIES to the proxy
+    # addresses in backend/.env(.local) so getClientIp() reports the real
+    # client — required for the /mcp per-IP auth limiter behind a TLS
+    # terminator. Unset means no trusted proxies. Never use '*'.
+    trusted_proxies: '%env(TRUSTED_PROXIES)%'
+    trusted_headers: ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-forwarded-port']
+
     # Note that the session will be started ONLY if you read or write from it.
     session:
         cookie_secure: auto

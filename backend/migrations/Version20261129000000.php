@@ -27,6 +27,8 @@ final class Version20261129000000 extends AbstractMigration
 
     public function down(Schema $schema): void
     {
+        // MCP audit rows have a null conversation and cannot survive NOT NULL.
+        $this->addSql('DELETE FROM ai_action WHERE conversation_id IS NULL');
         $this->addSql('ALTER TABLE ai_action CHANGE conversation_id conversation_id INT NOT NULL');
         $this->addSql('ALTER TABLE api_token DROP FOREIGN KEY FK_API_TOKEN_USER');
         $this->addSql('DROP TABLE api_token');

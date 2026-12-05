@@ -28,16 +28,18 @@ class ChatRateLimiter
      */
     public function consume(int $userId): void
     {
-        $retryAfter = null;
+        $retryAfter = $this->exhaustedSeconds($this->hourLimiter, $userId, false);
+        $dayLimiter = $this->dayLimiter;
 
-        foreach ([$this->hourLimiter, $this->dayLimiter] as $factory) {
-            $limit = $factory->create('user-' . $userId)->consume();
-            if ($limit->isAccepted()) {
-                continue;
-            }
-
-            $seconds = max(0, $limit->getRetryAfter()->getTimestamp() - time());
-            $retryAfter = null === $retryAfter ? $seconds : min($retryAfter, $seconds);
+        if (null === $retryAfter) {
+            // The hourly window accepted, so consume the daily window for real.
+            $retryAfter = $this->exhaustedSeconds($dayLimiter, $userId, false);
+        } else {
+            // The hourly window already rejects this request; only PEEK the
+            // daily window so a refused request does not burn a daily token,
+            // and wait for whichever window slides open last.
+            $dailyWait = $this->exhaustedSeconds($dayLimiter, $userId, true);
+            $retryAfter = max($retryAfter, $dailyWait ?? 0);
         }
 
         if (null !== $retryAfter) {
@@ -46,5 +48,27 @@ class ChatRateLimiter
                 $retryAfter,
             );
         }
+    }
+
+    /**
+     * @return int|null null when the window accepted, else the seconds until it slides open
+     */
+    private function exhaustedSeconds(RateLimiterFactory $factory, int $userId, bool $peekOnly): ?int
+    {
+        $limit = $factory->create('user-' . $userId)->consume($peekOnly ? 0 : 1);
+
+        if ($peekOnly) {
+            // A zero-token consume reports isAccepted() even on a full window;
+            // the remaining balance is the reliable signal.
+            return $limit->getRemainingTokens() <= 0
+                ? max(0, $limit->getRetryAfter()->getTimestamp() - time())
+                : null;
+        }
+
+        if ($limit->isAccepted()) {
+            return null;
+        }
+
+        return max(0, $limit->getRetryAfter()->getTimestamp() - time());
     }
 }

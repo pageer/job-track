@@ -14,6 +14,13 @@ parameters:
     # protection). Server hostnames only — not client hosts. Production must
     # set this to the public name clients connect to.
     env(MCP_ALLOWED_HOSTS): 'localhost,127.0.0.1,[::1]'
+    # Channel requirement for /mcp. Null (unset) leaves the endpoint on any
+    # scheme for local development; production sets MCP_REQUIRES_CHANNEL=https.
+    env(MCP_REQUIRES_CHANNEL): null
+    # Optional trusted reverse proxies (comma-separated) so getClientIp() sees
+    # real client IPs — required for the per-IP MCP auth limiter when Apache
+    # sits behind a TLS terminator. Never set to '*'.
+    env(TRUSTED_PROXIES): null
     # Chat agent models. The first model that answers wins for the turn; later
     # entries are fallbacks, so keep the generic "openrouter/free" last.
     env(OPENROUTER_CHAT_MODELS): 'nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3-ultra-550b-a55b:free,stealth/crouton-alpha,openrouter/free'

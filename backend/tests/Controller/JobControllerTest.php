@@ -112,6 +112,22 @@ final class JobControllerTest extends ControllerTestCase
         $this->assertSame(JobStatus::Investigating, $persisted->getStatus());
     }
 
+    public function testCreateRejectsADangerousUrl(): void
+    {
+        $search = $this->createJobSearch(4);
+        $controller = $this->jobController($this->createMock(JobRepository::class), $this->searchRepositoryWith($search), $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
+        $this->bindController($controller);
+
+        $response = $controller->create(4, $this->jsonRequest('POST', '/api/job-searches/4/jobs', [
+            'title' => 'Backend Developer',
+            'company' => 'Globex',
+            'descriptionUrl' => 'javascript:alert(1)',
+        ]));
+
+        $this->assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $response->getStatusCode());
+        $this->assertSame('The URL must start with http:// or https://.', $this->decodeJson($response)['error']);
+    }
+
     public function testCreateRequiresTitleAndCompany(): void
     {
         $search = $this->createJobSearch(4);

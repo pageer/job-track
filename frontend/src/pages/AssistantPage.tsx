@@ -37,6 +37,7 @@ export default function AssistantPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const loadSequence = useRef(0);
 
   const loadConversations = useCallback(async () => {
     try {
@@ -65,25 +66,36 @@ export default function AssistantPage() {
     if (sending) {
       return;
     }
+    // Guard against out-of-order responses: only the newest requested
+    // conversation may update the thread.
+    const request = ++loadSequence.current;
     setConversationId(id);
     setLoadingConversation(true);
     setError(null);
     try {
       const data = await api.get<AiChatResponse>(`/api/ai/conversations/${id}`);
+      if (request !== loadSequence.current) {
+        return;
+      }
       setMessages(data.messages);
       setActions(data.actions);
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : 'Failed to load that conversation.',
-      );
+      if (request === loadSequence.current) {
+        setError(
+          err instanceof ApiError
+            ? err.message
+            : 'Failed to load that conversation.',
+        );
+      }
     } finally {
-      setLoadingConversation(false);
+      if (request === loadSequence.current) {
+        setLoadingConversation(false);
+      }
     }
   }
 
   function startNewChat() {
+    loadSequence.current++;
     setConversationId(null);
     setMessages([]);
     setActions([]);
@@ -122,6 +134,17 @@ export default function AssistantPage() {
           ? err.message
           : 'The assistant could not answer. Please try again.',
       );
+      // The failed turn may already have committed writes to a conversation;
+      // keep it selected so a retry continues it instead of starting over,
+      // and refresh the sidebar so it is reachable there too.
+      if (err instanceof ApiError) {
+        const conversationId = (err.body as { conversationId?: number | null })
+          ?.conversationId;
+        if (typeof conversationId === 'number' && conversationId > 0) {
+          setConversationId(conversationId);
+        }
+      }
+      void loadConversations();
     } finally {
       setSending(false);
     }

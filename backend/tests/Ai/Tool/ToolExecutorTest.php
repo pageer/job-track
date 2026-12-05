@@ -14,10 +14,35 @@ use App\Entity\User;
 use App\Enum\AiActionOperation;
 use App\Exception\DomainValidationException;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class ToolExecutorTest extends TestCase
 {
+    /**
+     * Mimics Doctrine's real wrapInTransaction(): an exception escaping the
+     * callback rolls back AND closes the manager. Using this (instead of a
+     * plain `$callback()` stub) keeps the test honest about the failure mode
+     * the executor must avoid.
+     */
+    /**
+     * @param list<bool> $closed
+     */
+    private function transactionLikeDoctrine(EntityManagerInterface&MockObject $entityManager, array &$closed): void
+    {
+        $entityManager->method('wrapInTransaction')->willReturnCallback(
+            static function (callable $callback) use (&$closed) {
+                try {
+                    return $callback();
+                } catch (\Throwable $exception) {
+                    $closed[] = true;
+
+                    throw $exception;
+                }
+            },
+        );
+    }
+
     public function testExecutesTheToolAndRecordsOneActionPerDraft(): void
     {
         $user = new User();
@@ -30,11 +55,13 @@ final class ToolExecutorTest extends TestCase
             9,
             'Added a contact',
             [['field' => 'description', 'before' => null, 'after' => 'Intro call']],
+            4,
         );
 
         $persisted = [];
+        $closed = [];
         $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->method('wrapInTransaction')->willReturnCallback(static fn (callable $callback) => $callback());
+        $this->transactionLikeDoctrine($entityManager, $closed);
         $entityManager->method('persist')->willReturnCallback(function (mixed $entity) use (&$persisted): void {
             $persisted[] = $entity;
         });
@@ -55,15 +82,19 @@ final class ToolExecutorTest extends TestCase
         $this->assertSame(AiActionOperation::Create, $action->getOperation());
         $this->assertSame('contact', $action->getEntityType());
         $this->assertSame(9, $action->getEntityId());
+        $this->assertSame(4, $action->getTargetId());
         $this->assertSame('Added a contact', $action->getSummary());
         $this->assertSame($draft->changes, $action->getChanges());
+        $this->assertSame([], $closed, 'The EntityManager must not be closed on the happy path.');
     }
 
     public function testConvertsDomainValidationErrorsIntoAToolResultError(): void
     {
+        $closed = [];
         $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->method('wrapInTransaction')->willReturnCallback(static fn (callable $callback) => $callback());
+        $this->transactionLikeDoctrine($entityManager, $closed);
         $entityManager->expects($this->never())->method('persist');
+        $entityManager->expects($this->never())->method('close');
 
         $tool = $this->tool(static function (): ToolResult {
             throw new DomainValidationException('A name is required.');
@@ -73,12 +104,14 @@ final class ToolExecutorTest extends TestCase
 
         $this->assertSame('{"error":"A name is required."}', $result['content']);
         $this->assertSame([], $result['actions']);
+        $this->assertSame([], $closed, 'Expected tool errors must not close the EntityManager.');
     }
 
     public function testConvertsInvalidArgumentsIntoAToolResultError(): void
     {
+        $closed = [];
         $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->method('wrapInTransaction')->willReturnCallback(static fn (callable $callback) => $callback());
+        $this->transactionLikeDoctrine($entityManager, $closed);
 
         $tool = $this->tool(static function (): ToolResult {
             throw new \InvalidArgumentException('Person not found.');
@@ -87,12 +120,15 @@ final class ToolExecutorTest extends TestCase
         $result = (new ToolExecutor($entityManager))->execute($tool, new User(), new AiConversation(), 'turn-1', []);
 
         $this->assertSame('{"error":"Person not found."}', $result['content']);
+        $this->assertSame([], $closed, 'Expected tool errors must not close the EntityManager.');
     }
 
     public function testUnexpectedExceptionsPropagateSoTheTransactionRollsBack(): void
     {
         $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->method('wrapInTransaction')->willReturnCallback(static fn (callable $callback) => $callback());
+        $closed = [];
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $this->transactionLikeDoctrine($entityManager, $closed);
 
         $tool = $this->tool(static function (): ToolResult {
             throw new \RuntimeException('boom');
@@ -107,7 +143,9 @@ final class ToolExecutorTest extends TestCase
     public function testLongResultsAreTruncated(): void
     {
         $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->method('wrapInTransaction')->willReturnCallback(static fn (callable $callback) => $callback());
+        $closed = [];
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $this->transactionLikeDoctrine($entityManager, $closed);
 
         $tool = $this->tool(static fn (): ToolResult => new ToolResult(['text' => str_repeat('a', 25000)]));
 
@@ -120,7 +158,9 @@ final class ToolExecutorTest extends TestCase
     public function testSlashesAndUnicodeAreNotEscaped(): void
     {
         $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->method('wrapInTransaction')->willReturnCallback(static fn (callable $callback) => $callback());
+        $closed = [];
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $this->transactionLikeDoctrine($entityManager, $closed);
 
         $tool = $this->tool(static fn (): ToolResult => new ToolResult(['url' => 'https://example.com/a', 'name' => 'José']));
 

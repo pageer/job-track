@@ -67,7 +67,10 @@ class AiChatController extends AbstractController
                 $pastedContent,
             );
         } catch (ChatException $exception) {
-            $response = $this->json(['error' => $exception->getMessage()], $exception->getStatusCode());
+            $response = $this->json([
+                'error' => $exception->getMessage(),
+                'conversationId' => $exception->getConversationId(),
+            ], $exception->getStatusCode());
             if (null !== $exception->getRetryAfterSeconds()) {
                 $response->headers->set('Retry-After', (string) $exception->getRetryAfterSeconds());
             }

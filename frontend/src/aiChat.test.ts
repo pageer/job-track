@@ -28,6 +28,7 @@ function action(
   turnId: string,
   entityType: string,
   entityId: number | null = 1,
+  targetId: number | null = null,
 ): AiAction {
   return {
     id,
@@ -36,6 +37,7 @@ function action(
     operation: 'create',
     entityType,
     entityId,
+    targetId,
     summary: 'Did something',
     changes: [],
     createdAt: '2026-11-07T10:00:00+00:00',
@@ -88,9 +90,20 @@ describe('groupActionsByTurn', () => {
     expect(grouped.get(6)?.map((a) => a.id)).toEqual([12]);
   });
 
-  it('ignores actions whose turn has no visible assistant message', () => {
+  it('attaches actions of a failed turn to its last visible message', () => {
+    // A mid-turn failure has no assistant text, but the writes committed and
+    // the failure notice may not be loaded yet — the rows must still render.
     const grouped = groupActionsByTurn(
       [message(1, 'user', 'turn-1')],
+      [action(10, 'turn-1', 'job_note')],
+    );
+
+    expect(grouped.get(1)?.map((a) => a.id)).toEqual([10]);
+  });
+
+  it('ignores actions whose turn has no visible message at all', () => {
+    const grouped = groupActionsByTurn(
+      [message(1, 'user', 'turn-0')],
       [action(10, 'turn-1', 'person')],
     );
 
@@ -112,8 +125,10 @@ describe('actionTargetPath', () => {
   });
 
   it('links job notes to their job page', () => {
-    expect(actionTargetPath(action(1, 't', 'job_note'))).toBe('/jobs/1');
-    expect(actionTargetPath(action(1, 't', 'job_note', null))).toBeNull();
+    expect(actionTargetPath(action(1, 't', 'job_note', 57, 12))).toBe(
+      '/jobs/12',
+    );
+    expect(actionTargetPath(action(1, 't', 'job_note', 57, null))).toBeNull();
   });
 
   it('links networking entities to the networking page', () => {

@@ -8,6 +8,7 @@ use App\Entity\Job;
 use App\Entity\User;
 use App\Enum\JobStatus;
 use App\Exception\DomainValidationException;
+use App\Service\WebUrl;
 
 /**
  * Updates jobs, sharing the validation used by the HTTP API and the AI/MCP
@@ -62,7 +63,7 @@ class JobService
         }
 
         if (array_key_exists('descriptionUrl', $data)) {
-            $job->setDescriptionUrl(self::nullableString($data['descriptionUrl']));
+            $job->setDescriptionUrl(WebUrl::requireValid($data['descriptionUrl']));
         }
 
         return $job;

@@ -33,33 +33,47 @@ class ToolExecutor
      */
     public function execute(Tool $tool, User $user, ?AiConversation $conversation, string $turnId, array $args): array
     {
+        // Expected failures (validation, unknown ids) must be caught INSIDE the
+        // transactional callback: an exception escaping wrapInTransaction()
+        // makes Doctrine roll back AND close the EntityManager, which would
+        // crash the caller's next flush instead of returning an error result.
         try {
             return $this->entityManager->wrapInTransaction(function () use ($tool, $user, $conversation, $turnId, $args): array {
-                $result = $tool($user, $args);
+                try {
+                    $result = $tool($user, $args);
 
-                $actions = [];
-                foreach ($result->actions as $draft) {
-                    $action = new AiAction();
-                    $action->setConversation($conversation)
-                        ->setUser($user)
-                        ->setTurnId($turnId)
-                        ->setToolName($draft->toolName)
-                        ->setOperation($draft->operation)
-                        ->setEntityType($draft->entityType)
-                        ->setEntityId($draft->entityId)
-                        ->setSummary($draft->summary)
-                        ->setChanges($draft->changes);
+                    $actions = [];
+                    foreach ($result->actions as $draft) {
+                        $action = new AiAction();
+                        $action->setConversation($conversation)
+                            ->setUser($user)
+                            ->setTurnId($turnId)
+                            ->setToolName($draft->toolName)
+                            ->setOperation($draft->operation)
+                            ->setEntityType($draft->entityType)
+                            ->setEntityId($draft->entityId)
+                            ->setTargetId($draft->targetId)
+                            ->setSummary($draft->summary)
+                            ->setChanges($draft->changes);
 
-                    $this->entityManager->persist($action);
-                    $actions[] = $action;
+                        $this->entityManager->persist($action);
+                        $actions[] = $action;
+                    }
+
+                    return [
+                        'content' => $this->encode($result->data),
+                        'actions' => $actions,
+                    ];
+                } catch (DomainValidationException | \InvalidArgumentException $exception) {
+                    return [
+                        'content' => $this->encode(['error' => $exception->getMessage()]),
+                        'actions' => [],
+                    ];
                 }
-
-                return [
-                    'content' => $this->encode($result->data),
-                    'actions' => $actions,
-                ];
             });
         } catch (DomainValidationException | \InvalidArgumentException $exception) {
+            // Reached only if the callback itself failed before the tool ran;
+            // kept so the contract (error-as-result) still holds.
             return [
                 'content' => $this->encode(['error' => $exception->getMessage()]),
                 'actions' => [],

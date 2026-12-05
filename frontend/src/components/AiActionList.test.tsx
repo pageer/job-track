@@ -12,6 +12,7 @@ function action(overrides: Partial<AiAction> = {}): AiAction {
     operation: 'create',
     entityType: 'contact',
     entityId: 9,
+    targetId: null,
     summary: 'Added a contact with Jane Doe',
     changes: [],
     createdAt: '2026-11-07T10:00:00+00:00',

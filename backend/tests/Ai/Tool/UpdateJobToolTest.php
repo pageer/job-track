@@ -153,6 +153,27 @@ final class UpdateJobToolTest extends TestCase
         $this->assertSame('company', $result->actions[0]->changes[0]['field']);
     }
 
+    public function testUpdateJobRejectsADangerousUrl(): void
+    {
+        $job = $this->job(9, 'Backend Developer', 'FooCorp');
+        $jobRepository = $this->createMock(JobRepository::class);
+        $jobRepository->method('findOneForUser')->willReturn($job);
+
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects($this->never())->method('flush');
+
+        $tool = new UpdateJobTool(
+            $this->jobService($this->createMock(CompanyRepository::class), $entityManager),
+            $jobRepository,
+            $entityManager,
+        );
+
+        $this->expectException(\App\Exception\DomainValidationException::class);
+        $this->expectExceptionMessage('The URL must start with http:// or https://.');
+
+        $tool($this->user, ['jobId' => 9, 'descriptionUrl' => 'javascript:alert(1)']);
+    }
+
     public function testUpdateJobRequiresAtLeastOneField(): void
     {
         $job = $this->job(9, 'Backend Developer', 'FooCorp');

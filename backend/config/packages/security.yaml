@@ -33,8 +33,12 @@ security:
     access_control:
         - { path: ^/api/(auth/login|setup), roles: PUBLIC_ACCESS }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
-        # The /mcp firewall authenticates with bearer tokens; the entry point
-        # itself answers 401, so no role rule is needed here.
+        # /mcp must be HTTPS in production. The channel comes from the
+        # MCP_REQUIRES_CHANNEL env var so local development (plain HTTP on the
+        # PHP dev server) stays unencumbered: production sets
+        # MCP_REQUIRES_CHANNEL=https in backend/.env(.local). Ordered BEFORE
+        # the catch-all below — access_control stops at the first match.
+        - { path: ^/mcp, requires_channel: '%env(MCP_REQUIRES_CHANNEL)%' }
         - { path: ^/setup, roles: PUBLIC_ACCESS }
         - { path: ^/, roles: PUBLIC_ACCESS }
 

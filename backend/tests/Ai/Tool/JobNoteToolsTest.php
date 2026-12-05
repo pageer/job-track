@@ -55,6 +55,7 @@ final class JobNoteToolsTest extends TestCase
         $this->assertSame('create_job_note', $action->toolName);
         $this->assertSame(AiActionOperation::Create, $action->operation);
         $this->assertSame('job_note', $action->entityType);
+        $this->assertSame(9, $action->targetId, 'The audit link target must be the job, not the note.');
         $this->assertSame('content', $action->changes[0]['field']);
         $this->assertNull($action->changes[0]['before']);
     }
@@ -119,6 +120,7 @@ final class JobNoteToolsTest extends TestCase
         $this->assertSame('update_job_note', $action->toolName);
         $this->assertSame(AiActionOperation::Update, $action->operation);
         $this->assertSame('job_note', $action->entityType);
+        $this->assertSame(9, $action->targetId);
         $this->assertSame('Old text', $action->changes[0]['before']);
         $this->assertSame('Rejection received today.', $action->changes[0]['after']);
     }

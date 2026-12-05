@@ -44,6 +44,13 @@ class AiAction
     #[ORM\Column(nullable: true)]
     private ?int $entityId = null;
 
+    /**
+     * The id of the parent/target the UI should link to, when it differs from
+     * entityId (e.g. job_note rows carry the note id but link to their job).
+     */
+    #[ORM\Column(nullable: true)]
+    private ?int $targetId = null;
+
     #[ORM\Column(length: 255)]
     private string $summary = '';
 
@@ -150,6 +157,18 @@ class AiAction
         return $this;
     }
 
+    public function getTargetId(): ?int
+    {
+        return $this->targetId;
+    }
+
+    public function setTargetId(?int $targetId): static
+    {
+        $this->targetId = $targetId;
+
+        return $this;
+    }
+
     public function getSummary(): string
     {
         return $this->summary;
@@ -157,7 +176,9 @@ class AiAction
 
     public function setSummary(string $summary): static
     {
-        $this->summary = $summary;
+        // The column is VARCHAR(255); an over-long summary would abort the
+        // flush in MySQL strict mode.
+        $this->summary = mb_substr($summary, 0, 255);
 
         return $this;
     }
