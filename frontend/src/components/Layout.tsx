@@ -123,6 +123,9 @@ export default function Layout({ children }: { children: ReactNode }) {
           >
             Networking
           </NavLink>
+          <NavLink to="/assistant" className={navLinkClass} onClick={closeMenu}>
+            Assistant
+          </NavLink>
           <NavLink to="/career" className={navLinkClass} onClick={closeMenu}>
             Career
           </NavLink>

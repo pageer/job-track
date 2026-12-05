@@ -2,14 +2,16 @@
 
 namespace App\Controller;
 
-use App\Entity\Company;
 use App\Entity\Job;
 use App\Entity\JobSearch;
 use App\Entity\User;
 use App\Enum\JobStatus;
-use App\Repository\CompanyRepository;
 use App\Repository\JobRepository;
 use App\Repository\JobSearchRepository;
+use App\Exception\DomainValidationException;
+use App\Service\CompanyResolver;
+use App\Service\JobService;
+use App\Service\WebUrl;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -22,7 +24,8 @@ class JobController extends AbstractController
     public function __construct(
         private JobRepository $jobRepository,
         private JobSearchRepository $jobSearchRepository,
-        private CompanyRepository $companyRepository,
+        private CompanyResolver $companyResolver,
+        private JobService $jobService,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -62,14 +65,23 @@ class JobController extends AbstractController
             }
         }
 
+        try {
+            $descriptionUrl = WebUrl::requireValid($data['descriptionUrl'] ?? null);
+        } catch (DomainValidationException $exception) {
+            return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        /** @var User $user */
+        $user = $this->getUser();
+
         $job = new Job();
         $job->setJobSearch($search);
         $job->setTitle($title);
         $job->setCompany($company);
-        $job->setCompanyRef($this->findOrCreateCompany($company));
+        $job->setCompanyRef($this->companyResolver->findOrCreate($user, $company));
         $job->setStatus($status);
         $job->setDescriptionHtml($this->nullableString($data['descriptionHtml'] ?? null));
-        $job->setDescriptionUrl($this->nullableString($data['descriptionUrl'] ?? null));
+        $job->setDescriptionUrl($descriptionUrl);
 
         $this->entityManager->persist($job);
         $this->entityManager->flush();
@@ -96,39 +108,13 @@ class JobController extends AbstractController
             return $this->json(['error' => 'Job not found.'], Response::HTTP_NOT_FOUND);
         }
 
-        $data = $request->toArray();
+        /** @var User $user */
+        $user = $this->getUser();
 
-        if (array_key_exists('title', $data)) {
-            $title = trim((string) $data['title']);
-            if ('' === $title) {
-                return $this->json(['error' => 'A title is required.'], Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-            $job->setTitle($title);
-        }
-
-        if (array_key_exists('company', $data)) {
-            $company = trim((string) $data['company']);
-            if ('' === $company) {
-                return $this->json(['error' => 'A company is required.'], Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-            $job->setCompany($company);
-            $job->setCompanyRef($this->findOrCreateCompany($company));
-        }
-
-        if (array_key_exists('status', $data)) {
-            $status = $this->parseStatus($data['status']);
-            if (null === $status) {
-                return $this->json(['error' => sprintf('Invalid status. Allowed values: %s.', implode(', ', JobStatus::values()))], Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-            $job->setStatus($status);
-        }
-
-        if (array_key_exists('descriptionHtml', $data)) {
-            $job->setDescriptionHtml($this->nullableString($data['descriptionHtml']));
-        }
-
-        if (array_key_exists('descriptionUrl', $data)) {
-            $job->setDescriptionUrl($this->nullableString($data['descriptionUrl']));
+        try {
+            $this->jobService->update($job, $user, $request->toArray());
+        } catch (DomainValidationException $exception) {
+            return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         $this->entityManager->flush();
@@ -175,21 +161,6 @@ class JobController extends AbstractController
         }
 
         return JobStatus::tryFrom($value);
-    }
-
-    private function findOrCreateCompany(string $name): Company
-    {
-        /** @var User $user */
-        $user = $this->getUser();
-        $company = $this->companyRepository->findByNameForUser($name, $user->getId());
-        if (null === $company) {
-            $company = new Company();
-            $company->setUser($user);
-            $company->setName($name);
-            $this->entityManager->persist($company);
-        }
-
-        return $company;
     }
 
     private function nullableString(mixed $value): ?string

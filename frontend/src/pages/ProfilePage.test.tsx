@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { api } from '../api';
+import type { ApiTokenInfo } from '../apiTokens';
 import type { OneDriveStatus } from '../types';
 import ProfilePage from './ProfilePage';
 
@@ -25,13 +26,34 @@ const status: OneDriveStatus = {
   folders: ['Resumes'],
 };
 
+const token: ApiTokenInfo = {
+  id: 3,
+  label: 'Work laptop',
+  prefix: 'jtk_Ab3dEfG',
+  createdAt: '2026-11-01T10:00:00',
+  lastUsedAt: '2026-11-20T08:30:00',
+  expiresAt: null,
+  expired: false,
+};
+
+/** The page loads OneDrive status and tokens in parallel on mount. */
+function mockGet(tokens: ApiTokenInfo[] = [token]) {
+  return vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+    if (path === '/api/tokens') {
+      return { tokens };
+    }
+
+    return status;
+  });
+}
+
 describe('ProfilePage', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
   it('loads, edits, and saves OneDrive folders', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue(status);
+    mockGet();
     const put = vi
       .spyOn(api, 'put')
       .mockResolvedValue({ folders: ['Old Resumes'] });
@@ -62,7 +84,7 @@ describe('ProfilePage', () => {
   });
 
   it('rejects duplicate folders before saving', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue(status);
+    mockGet();
 
     render(<ProfilePage />);
 
@@ -73,5 +95,167 @@ describe('ProfilePage', () => {
     expect(
       screen.getByText('That folder is already configured.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('ProfilePage API tokens', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('lists tokens with prefix, expiry and last-used labels', async () => {
+    mockGet();
+
+    render(<ProfilePage />);
+
+    expect(await screen.findByText('Work laptop')).toBeInTheDocument();
+    expect(screen.getByText('jtk_Ab3dEfG…')).toBeInTheDocument();
+    expect(screen.getByText(/No expiry/)).toBeInTheDocument();
+    expect(screen.getByText(/Used /)).toBeInTheDocument();
+  });
+
+  it('shows the plaintext exactly once after creating a token', async () => {
+    const get = mockGet();
+    const post = vi.spyOn(api, 'post').mockResolvedValue({
+      token: { ...token, id: 9, label: 'Desktop', prefix: 'jtk_Xy7zKwM' },
+      plaintext: 'jtk_new-secret-plaintext',
+      notice:
+        'Copy this token now. It is shown only once and cannot be recovered.',
+    });
+
+    render(<ProfilePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New token' }));
+    fireEvent.change(screen.getByLabelText('Token label'), {
+      target: { value: 'Desktop' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+
+    expect(
+      await screen.findByText('jtk_new-secret-plaintext'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Copy this token now. It is shown only once and cannot be recovered.',
+      ),
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith('/api/tokens', {
+        label: 'Desktop',
+        expiresAt: null,
+      });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(
+      screen.queryByText('jtk_new-secret-plaintext'),
+    ).not.toBeInTheDocument();
+
+    // Reloading the list must never expose the plaintext again.
+    expect(get).toHaveBeenCalledWith('/api/tokens');
+    expect(
+      screen.queryByText('jtk_new-secret-plaintext'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('validates the label and expiry before creating', async () => {
+    mockGet();
+
+    render(<ProfilePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New token' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+    expect(
+      screen.getByText('Enter a label for the token.'),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Token label'), {
+      target: { value: 'Desktop' },
+    });
+    fireEvent.change(screen.getByLabelText('Expires on (optional)'), {
+      target: { value: '2020-01-01' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+    expect(
+      screen.getByText('The expiry must be today or later.'),
+    ).toBeInTheDocument();
+  });
+
+  it('regenerates a token and shows the new plaintext once', async () => {
+    mockGet();
+    const confirm = vi.spyOn(window, 'confirm').mockImplementation(() => true);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({
+      token: { ...token, prefix: 'jtk_Regenerated' },
+      plaintext: 'jtk_regenerated-plaintext',
+      notice: 'Copy this token now.',
+    });
+
+    render(<ProfilePage />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Regenerate Work laptop' }),
+    );
+
+    expect(
+      await screen.findByText('jtk_regenerated-plaintext'),
+    ).toBeInTheDocument();
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining('Regenerate token "Work laptop"'),
+    );
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith('/api/tokens/3/regenerate', {});
+    });
+  });
+
+  it('deletes a token after confirmation', async () => {
+    const get = mockGet();
+    vi.spyOn(window, 'confirm').mockImplementation(() => true);
+    const remove = vi.spyOn(api, 'delete').mockResolvedValue({ success: true });
+
+    render(<ProfilePage />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Delete Work laptop' }),
+    );
+
+    await waitFor(() => {
+      expect(remove).toHaveBeenCalledWith('/api/tokens/3');
+    });
+    await waitFor(() => {
+      expect(get).toHaveBeenCalledTimes(3); // 2 initial loads + list refresh
+    });
+  });
+
+  it('does not delete when confirmation is cancelled', async () => {
+    mockGet();
+    vi.spyOn(window, 'confirm').mockImplementation(() => false);
+    const remove = vi.spyOn(api, 'delete');
+
+    render(<ProfilePage />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Delete Work laptop' }),
+    );
+
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('flags an expired token', async () => {
+    mockGet([
+      {
+        ...token,
+        expired: true,
+        expiresAt: '2026-01-01T23:59:59',
+        lastUsedAt: null,
+      },
+    ]);
+
+    render(<ProfilePage />);
+
+    expect(await screen.findByText('expired')).toBeInTheDocument();
+    expect(screen.getByText(/Expired /)).toBeInTheDocument();
+    expect(screen.getByText(/Never used/)).toBeInTheDocument();
   });
 });

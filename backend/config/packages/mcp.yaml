@@ -1,0 +1,27 @@
+mcp:
+    servers:
+        default:
+            name: job-track
+            version: '1.0.0'
+            description: 'MCP tools for the job-track job application tracker.'
+            # Tools are registered programmatically by App\Mcp\McpToolLoader,
+            # which bridges the same tool catalog the AI chat agent uses.
+            registry: '*'
+
+            http:
+                path: /mcp
+                # Server hostnames accepted in the Host header (DNS-rebinding
+                # protection). Resolved from the MCP_ALLOWED_HOSTS env var
+                # (comma-separated); the default covers local development, and
+                # production sets its public hostname(s) in backend/.env(.local).
+                allowed_hosts: '%env(csv:MCP_ALLOWED_HOSTS)%'
+
+            transports:
+                stdio: false
+                http: true
+
+            # Session state lives in var/cache — the endpoint is effectively
+            # stateless (each tools/call is independent), the store only backs
+            # the MCP session id and the handshake-era protocol.
+            session:
+                store: file

@@ -30,6 +30,39 @@ class PersonRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    public function findOneForUser(int $userId, int $id): ?Person
+    {
+        return $this->createQueryBuilder('p')
+            ->where('p.id = :id')
+            ->andWhere('p.user = :userId')
+            ->setParameter('id', $id)
+            ->setParameter('userId', $userId)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /**
+     * @return Person[]
+     */
+    public function searchForUser(int $userId, ?string $query, int $limit): array
+    {
+        $qb = $this->createQueryBuilder('p')
+            ->addSelect('c')
+            ->leftJoin('p.company', 'c')
+            ->where('p.user = :userId')
+            ->setParameter('userId', $userId)
+            ->orderBy('p.name', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->setMaxResults(max(1, min(50, $limit)));
+
+        if (null !== $query && '' !== trim($query)) {
+            $qb->andWhere('LOWER(p.name) LIKE :query OR LOWER(p.email) LIKE :query OR LOWER(c.name) LIKE :query')
+                ->setParameter('query', '%' . mb_strtolower(trim($query)) . '%');
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
     public function findByNameAndCompany(int $userId, string $name, ?int $companyId): ?Person
     {
         $qb = $this->createQueryBuilder('p')
