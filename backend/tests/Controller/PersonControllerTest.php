@@ -9,6 +9,8 @@ use App\Entity\Company;
 use App\Entity\Person;
 use App\Repository\CompanyRepository;
 use App\Repository\PersonRepository;
+use App\Service\CompanyResolver;
+use App\Service\PersonService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -23,7 +25,7 @@ final class PersonControllerTest extends ControllerTestCase
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('findByUser')->with($this->user->getId())->willReturn([$person]);
 
-        $controller = new PersonController($personRepository, $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->personController($personRepository, $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->index();
@@ -45,7 +47,7 @@ final class PersonControllerTest extends ControllerTestCase
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('findByUser')->with($this->user->getId())->willReturn([$person]);
 
-        $controller = new PersonController($personRepository, $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->personController($personRepository, $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->index();
@@ -66,7 +68,7 @@ final class PersonControllerTest extends ControllerTestCase
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('find')->with(5)->willReturn($person);
 
-        $controller = new PersonController($personRepository, $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->personController($personRepository, $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->show(5);
@@ -86,7 +88,7 @@ final class PersonControllerTest extends ControllerTestCase
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('find')->with(5)->willReturn($person);
 
-        $controller = new PersonController($personRepository, $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->personController($personRepository, $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->show(5);
@@ -108,7 +110,7 @@ final class PersonControllerTest extends ControllerTestCase
         });
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new PersonController($this->createMock(PersonRepository::class), $companyRepository, $entityManager);
+        $controller = $this->personController($this->createMock(PersonRepository::class), $companyRepository, $entityManager);
         $this->bindController($controller);
 
         $response = $controller->create($this->jsonRequest('POST', '/api/people', [
@@ -142,7 +144,7 @@ final class PersonControllerTest extends ControllerTestCase
         $companyRepository = $this->createMock(CompanyRepository::class);
         $companyRepository->method('find')->willReturn(null);
 
-        $controller = new PersonController($this->createMock(PersonRepository::class), $companyRepository, $entityManager);
+        $controller = $this->personController($this->createMock(PersonRepository::class), $companyRepository, $entityManager);
         $this->bindController($controller);
 
         $response = $controller->create($this->jsonRequest('POST', '/api/people', ['name' => 'John Smith']));
@@ -166,7 +168,7 @@ final class PersonControllerTest extends ControllerTestCase
         $companyRepository = $this->createMock(CompanyRepository::class);
         $companyRepository->method('findByNameForUser')->willReturn(null);
 
-        $controller = new PersonController($this->createMock(PersonRepository::class), $companyRepository, $entityManager);
+        $controller = $this->personController($this->createMock(PersonRepository::class), $companyRepository, $entityManager);
         $this->bindController($controller);
 
         $response = $controller->create($this->jsonRequest('POST', '/api/people', [
@@ -188,7 +190,7 @@ final class PersonControllerTest extends ControllerTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->never())->method('persist');
 
-        $controller = new PersonController($this->createMock(PersonRepository::class), $this->createMock(CompanyRepository::class), $entityManager);
+        $controller = $this->personController($this->createMock(PersonRepository::class), $this->createMock(CompanyRepository::class), $entityManager);
         $this->bindController($controller);
 
         $response = $controller->create($this->jsonRequest('POST', '/api/people', ['name' => '  ']));
@@ -202,7 +204,7 @@ final class PersonControllerTest extends ControllerTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->never())->method('persist');
 
-        $controller = new PersonController($this->createMock(PersonRepository::class), $this->createMock(CompanyRepository::class), $entityManager);
+        $controller = $this->personController($this->createMock(PersonRepository::class), $this->createMock(CompanyRepository::class), $entityManager);
         $this->bindController($controller);
 
         $response = $controller->create($this->jsonRequest('POST', '/api/people', [
@@ -221,7 +223,7 @@ final class PersonControllerTest extends ControllerTestCase
         $companyRepository = $this->createMock(CompanyRepository::class);
         $companyRepository->method('find')->with(3)->willReturn($company);
 
-        $controller = new PersonController($this->createMock(PersonRepository::class), $companyRepository, $this->createMock(EntityManagerInterface::class));
+        $controller = $this->personController($this->createMock(PersonRepository::class), $companyRepository, $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->create($this->jsonRequest('POST', '/api/people', [
@@ -242,7 +244,7 @@ final class PersonControllerTest extends ControllerTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new PersonController($personRepository, $this->createMock(CompanyRepository::class), $entityManager);
+        $controller = $this->personController($personRepository, $this->createMock(CompanyRepository::class), $entityManager);
         $this->bindController($controller);
 
         $response = $controller->update(5, $this->jsonRequest('PATCH', '/api/people/5', [
@@ -266,7 +268,7 @@ final class PersonControllerTest extends ControllerTestCase
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('find')->with(5)->willReturn($person);
 
-        $controller = new PersonController($personRepository, $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->personController($personRepository, $this->createMock(CompanyRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->update(5, $this->jsonRequest('PATCH', '/api/people/5', ['name' => 'Jane']));
@@ -285,12 +287,22 @@ final class PersonControllerTest extends ControllerTestCase
         $entityManager->expects($this->once())->method('remove')->with($person);
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new PersonController($personRepository, $this->createMock(CompanyRepository::class), $entityManager);
+        $controller = $this->personController($personRepository, $this->createMock(CompanyRepository::class), $entityManager);
         $this->bindController($controller);
 
         $response = $controller->delete(5);
 
         $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
         $this->assertTrue($this->decodeJson($response)['success']);
+    }
+
+    private function personController(
+        PersonRepository $personRepository,
+        CompanyRepository $companyRepository,
+        EntityManagerInterface $entityManager,
+    ): PersonController {
+        $companyResolver = new CompanyResolver($companyRepository, $entityManager);
+
+        return new PersonController($personRepository, new PersonService($companyResolver, $entityManager), $entityManager);
     }
 }

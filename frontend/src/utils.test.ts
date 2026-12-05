@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatDate,
+  formatDateKey,
   formatDateTime,
+  formatHours,
   toDateInputValue,
   toDateTimeInputValue,
   formatFileSize,
@@ -186,5 +188,44 @@ describe('onlyLinkHref', () => {
     expect(onlyLinkHref('<p>Just text</p>')).toBeNull();
     expect(onlyLinkHref('<p><a href=" ">blank</a></p>')).toBeNull();
     expect(onlyLinkHref('<p><img src="letter.png"></p>')).toBeNull();
+  });
+});
+
+describe('formatDateKey', () => {
+  it('returns an empty string for missing keys', () => {
+    expect(formatDateKey(null)).toBe('');
+    expect(formatDateKey(undefined)).toBe('');
+    expect(formatDateKey('')).toBe('');
+  });
+
+  it('returns the input unchanged when it has no date prefix', () => {
+    expect(formatDateKey('not-a-date')).toBe('not-a-date');
+  });
+
+  it('formats a YYYY-MM-DD key', () => {
+    const text = formatDateKey('2026-03-07');
+    expect(text).toMatch(/Mar/);
+    expect(text).toContain('7');
+    expect(text).toContain('2026');
+  });
+});
+
+describe('formatHours', () => {
+  it('returns an empty string for missing or non-finite values', () => {
+    expect(formatHours(null)).toBe('');
+    expect(formatHours(undefined)).toBe('');
+    expect(formatHours(Number.NaN)).toBe('');
+    expect(formatHours(Number.POSITIVE_INFINITY)).toBe('');
+  });
+
+  it('renders whole hours without decimals', () => {
+    expect(formatHours(0)).toBe('0 h');
+    expect(formatHours(2)).toBe('2 h');
+  });
+
+  it('renders decimals and trims trailing zeros', () => {
+    expect(formatHours(1.5)).toBe('1.5 h');
+    expect(formatHours(1.25)).toBe('1.25 h');
+    expect(formatHours(1.2000000001)).toBe('1.2 h');
   });
 });

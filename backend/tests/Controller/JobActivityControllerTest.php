@@ -8,6 +8,7 @@ use App\Controller\JobActivityController;
 use App\Entity\JobActivity;
 use App\Entity\User;
 use App\Repository\JobActivityRepository;
+use App\Service\JobActivityService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -19,7 +20,7 @@ final class JobActivityControllerTest extends ControllerTestCase
         $repository = $this->createMock(JobActivityRepository::class);
         $repository->method('findByUser')->with(1)->willReturn([$activity]);
 
-        $controller = new JobActivityController($repository, $this->createMock(EntityManagerInterface::class));
+        $controller = $this->jobActivityController($repository, $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->index();
@@ -37,7 +38,7 @@ final class JobActivityControllerTest extends ControllerTestCase
         $entityManager->expects($this->once())->method('persist')->with($this->isInstanceOf(JobActivity::class));
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new JobActivityController($this->createMock(JobActivityRepository::class), $entityManager);
+        $controller = $this->jobActivityController($this->createMock(JobActivityRepository::class), $entityManager);
         $this->bindController($controller);
 
         $response = $controller->create($this->jsonRequest('POST', '/api/job-activities', [
@@ -57,7 +58,7 @@ final class JobActivityControllerTest extends ControllerTestCase
 
     public function testCreateRequiresDescription(): void
     {
-        $controller = new JobActivityController($this->createMock(JobActivityRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->jobActivityController($this->createMock(JobActivityRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->create($this->jsonRequest('POST', '/api/job-activities', [
@@ -72,7 +73,7 @@ final class JobActivityControllerTest extends ControllerTestCase
 
     public function testCreateRequiresAValidDate(): void
     {
-        $controller = new JobActivityController($this->createMock(JobActivityRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->jobActivityController($this->createMock(JobActivityRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->create($this->jsonRequest('POST', '/api/job-activities', [
@@ -87,7 +88,7 @@ final class JobActivityControllerTest extends ControllerTestCase
 
     public function testCreateRejectsOutOfRangeHours(): void
     {
-        $controller = new JobActivityController($this->createMock(JobActivityRepository::class), $this->createMock(EntityManagerInterface::class));
+        $controller = $this->jobActivityController($this->createMock(JobActivityRepository::class), $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->create($this->jsonRequest('POST', '/api/job-activities', [
@@ -106,7 +107,7 @@ final class JobActivityControllerTest extends ControllerTestCase
         $repository = $this->createMock(JobActivityRepository::class);
         $repository->method('find')->with(3)->willReturn($activity);
 
-        $controller = new JobActivityController($repository, $this->createMock(EntityManagerInterface::class));
+        $controller = $this->jobActivityController($repository, $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->show(3);
@@ -122,7 +123,7 @@ final class JobActivityControllerTest extends ControllerTestCase
         $repository = $this->createMock(JobActivityRepository::class);
         $repository->method('find')->with(3)->willReturn($activity);
 
-        $controller = new JobActivityController($repository, $this->createMock(EntityManagerInterface::class));
+        $controller = $this->jobActivityController($repository, $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->show(3);
@@ -140,7 +141,7 @@ final class JobActivityControllerTest extends ControllerTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new JobActivityController($repository, $entityManager);
+        $controller = $this->jobActivityController($repository, $entityManager);
         $this->bindController($controller);
 
         $response = $controller->update(3, $this->jsonRequest('PATCH', '/api/job-activities/3', [
@@ -166,7 +167,7 @@ final class JobActivityControllerTest extends ControllerTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->never())->method('flush');
 
-        $controller = new JobActivityController($repository, $entityManager);
+        $controller = $this->jobActivityController($repository, $entityManager);
         $this->bindController($controller);
 
         $response = $controller->update(3, $this->jsonRequest('PATCH', '/api/job-activities/3', ['hoursSpent' => -1]));
@@ -184,7 +185,7 @@ final class JobActivityControllerTest extends ControllerTestCase
         $entityManager->expects($this->once())->method('remove')->with($activity);
         $entityManager->expects($this->once())->method('flush');
 
-        $controller = new JobActivityController($repository, $entityManager);
+        $controller = $this->jobActivityController($repository, $entityManager);
         $this->bindController($controller);
 
         $response = $controller->delete(3);
@@ -198,12 +199,19 @@ final class JobActivityControllerTest extends ControllerTestCase
         $repository = $this->createMock(JobActivityRepository::class);
         $repository->method('find')->willReturn(null);
 
-        $controller = new JobActivityController($repository, $this->createMock(EntityManagerInterface::class));
+        $controller = $this->jobActivityController($repository, $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);
 
         $response = $controller->delete(404);
 
         $this->assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
+    }
+
+    private function jobActivityController(
+        JobActivityRepository $jobActivityRepository,
+        EntityManagerInterface $entityManager,
+    ): JobActivityController {
+        return new JobActivityController($jobActivityRepository, new JobActivityService($entityManager), $entityManager);
     }
 
     private function activity(int $id, string $description, ?string $hours = '01:00', ?User $user = null): JobActivity
