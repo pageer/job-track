@@ -49,13 +49,23 @@ class AiChatController extends AbstractController
             return $this->json(['error' => 'The conversationId must be an integer.'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
+        $pastedContent = $data['pastedContent'] ?? null;
+        if (null !== $pastedContent && (!is_string($pastedContent) || '' === trim($pastedContent))) {
+            $pastedContent = null;
+        }
+
         // A turn can involve several sequential model calls (up to 8 tool
         // round-trips); PHP's default 30s limit is not enough.
         set_time_limit(180);
 
         try {
             $this->chatRateLimiter->consume((int) $user->getId());
-            $result = $this->chatAgent->send($user, null === $conversationId ? null : (int) $conversationId, $message);
+            $result = $this->chatAgent->send(
+                $user,
+                null === $conversationId ? null : (int) $conversationId,
+                $message,
+                $pastedContent,
+            );
         } catch (ChatException $exception) {
             $response = $this->json(['error' => $exception->getMessage()], $exception->getStatusCode());
             if (null !== $exception->getRetryAfterSeconds()) {

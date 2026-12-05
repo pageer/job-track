@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Ai\Tool;
 
+use App\Service\IsoDate;
+
 /**
  * Small, strict readers for tool arguments.
  *
@@ -121,8 +123,8 @@ final class Arguments
             throw new \InvalidArgumentException(sprintf('The "%s" argument must be a date in YYYY-MM-DD format.', $key));
         }
 
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $args[$key]);
-        if (false === $date) {
+        $date = IsoDate::parse($args[$key]);
+        if (null === $date) {
             throw new \InvalidArgumentException(sprintf('The "%s" argument must be a date in YYYY-MM-DD format.', $key));
         }
 

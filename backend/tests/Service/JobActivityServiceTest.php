@@ -69,6 +69,16 @@ final class JobActivityServiceTest extends TestCase
             ->create($this->user, ['description' => 'Networking', 'date' => 'yesterday', 'hoursSpent' => 1]);
     }
 
+    public function testCreateRejectsACalendarDateThatDoesNotExist(): void
+    {
+        $this->expectException(DomainValidationException::class);
+        $this->expectExceptionMessage('A valid date (YYYY-MM-DD) is required.');
+
+        // PHP's parser would silently normalise this to 2027-03-03.
+        (new JobActivityService($this->createMock(EntityManagerInterface::class)))
+            ->create($this->user, ['description' => 'Networking', 'date' => '2027-02-31', 'hoursSpent' => 1]);
+    }
+
     #[DataProvider('invalidHours')]
     public function testCreateRejectsInvalidHours(mixed $hoursSpent): void
     {

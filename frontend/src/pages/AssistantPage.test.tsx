@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import type {
@@ -121,6 +127,53 @@ describe('AssistantPage', () => {
     expect(post).toHaveBeenLastCalledWith('/api/ai/chat', {
       conversationId: 12,
       message: 'Add a follow-up note',
+    });
+  });
+
+  it('sends pasted content alongside the message and clears it', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(list);
+    const post = vi.spyOn(api, 'post').mockResolvedValue(turn);
+
+    renderPage();
+
+    fireEvent.click(
+      await screen.findByText('Paste a message to extract from (optional)'),
+    );
+    const pasted = screen.getByLabelText('Pasted message content');
+    fireEvent.change(pasted, {
+      target: { value: 'Dear candidate, we regret to inform you…' },
+    });
+    const composer = screen.getByLabelText('Message the assistant');
+    fireEvent.change(composer, { target: { value: 'Add a note about this.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith('/api/ai/chat', {
+        conversationId: null,
+        message: 'Add a note about this.',
+        pastedContent: 'Dear candidate, we regret to inform you…',
+      });
+    });
+    expect(screen.getByLabelText('Pasted message content')).toHaveValue('');
+  });
+
+  it('omits the pasted field when the paste area is empty', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(list);
+    const post = vi.spyOn(api, 'post').mockResolvedValue(turn);
+
+    renderPage();
+
+    fireEvent.click(
+      await screen.findByText('Paste a message to extract from (optional)'),
+    );
+    const composer = await screen.findByLabelText('Message the assistant');
+    fireEvent.change(composer, { target: { value: 'Hello there' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByText('Added the contact.')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith('/api/ai/chat', {
+      conversationId: null,
+      message: 'Hello there',
     });
   });
 

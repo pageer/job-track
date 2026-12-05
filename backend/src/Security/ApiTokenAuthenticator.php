@@ -45,7 +45,11 @@ class ApiTokenAuthenticator extends AbstractAuthenticator implements Authenticat
         $clientIp = (string) $request->getClientIp();
         $this->authLimiter->assertAllowed($clientIp);
 
+        // Missing and malformed headers count against the failure window too,
+        // so junk requests cannot dodge the brute-force limiter.
         if (0 === preg_match(self::BEARER_PATTERN, (string) $request->headers->get('Authorization', ''), $matches)) {
+            $this->authLimiter->recordFailure($clientIp);
+
             throw new CustomUserMessageAuthenticationException('Invalid credentials.');
         }
 

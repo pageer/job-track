@@ -174,6 +174,15 @@ final class ApiTokenServiceTest extends TestCase
         ApiTokenService::parseExpiry('2020-01-01');
     }
 
+    public function testParseExpiryRejectsACalendarDateThatDoesNotExist(): void
+    {
+        $this->expectException(DomainValidationException::class);
+        $this->expectExceptionMessage('The expiry must be a date (YYYY-MM-DD) in the future.');
+
+        // PHP's parser would silently normalise this to 2027-03-03.
+        ApiTokenService::parseExpiry('2027-02-31');
+    }
+
     private function setId(object $entity, int $id): void
     {
         $property = new ReflectionProperty($entity, 'id');

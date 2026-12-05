@@ -60,6 +60,7 @@ export function groupActionsByTurn(
 export function actionTargetPath(action: AiAction): string | null {
   switch (action.entityType) {
     case 'job':
+    case 'job_note':
       return action.entityId === null ? null : `/jobs/${action.entityId}`;
     case 'job_activity':
       return '/activities';

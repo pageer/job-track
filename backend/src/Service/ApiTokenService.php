@@ -8,6 +8,7 @@ use App\Entity\ApiToken;
 use App\Entity\User;
 use App\Exception\DomainValidationException;
 use App\Repository\ApiTokenRepository;
+use App\Service\IsoDate;
 use Doctrine\ORM\EntityManagerInterface;
 use Random\RandomException;
 
@@ -103,8 +104,8 @@ class ApiTokenService
             throw new DomainValidationException('The expiry must be a date (YYYY-MM-DD) in the future.');
         }
 
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-        if (false === $date) {
+        $date = IsoDate::parse($value);
+        if (null === $date) {
             throw new DomainValidationException('The expiry must be a date (YYYY-MM-DD) in the future.');
         }
 

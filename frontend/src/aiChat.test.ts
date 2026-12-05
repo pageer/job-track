@@ -111,6 +111,11 @@ describe('actionTargetPath', () => {
     );
   });
 
+  it('links job notes to their job page', () => {
+    expect(actionTargetPath(action(1, 't', 'job_note'))).toBe('/jobs/1');
+    expect(actionTargetPath(action(1, 't', 'job_note', null))).toBeNull();
+  });
+
   it('links networking entities to the networking page', () => {
     expect(actionTargetPath(action(1, 't', 'person'))).toBe('/networking');
     expect(actionTargetPath(action(1, 't', 'contact'))).toBe('/networking');

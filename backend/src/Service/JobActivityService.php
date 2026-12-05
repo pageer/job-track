@@ -7,6 +7,7 @@ namespace App\Service;
 use App\Entity\JobActivity;
 use App\Entity\User;
 use App\Exception\DomainValidationException;
+use App\Service\IsoDate;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -100,9 +101,7 @@ class JobActivityService
             return null;
         }
 
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-
-        return false === $date ? null : $date;
+        return IsoDate::parse($value);
     }
 
     private static function nullableString(mixed $value): ?string

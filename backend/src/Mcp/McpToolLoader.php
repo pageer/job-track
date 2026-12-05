@@ -82,6 +82,17 @@ final class McpToolLoader implements LoaderInterface
             // decode and is sent as plain text instead.
             $data = json_decode($result['content'], true);
 
+            // Expected domain/validation failures come back as a lone
+            // {"error": …} result; surface them as MCP tool errors so clients
+            // see isError: true instead of a success payload.
+            if (
+                \is_array($data)
+                && isset($data['error']) && \is_string($data['error'])
+                && 1 === \count($data)
+            ) {
+                throw new ToolCallException($data['error']);
+            }
+
             return \is_array($data) ? $data : $result['content'];
         };
 

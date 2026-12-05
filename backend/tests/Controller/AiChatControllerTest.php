@@ -33,7 +33,7 @@ final class AiChatControllerTest extends ControllerTestCase
         $agent = $this->createMock(ChatAgent::class);
         $agent->expects($this->once())
             ->method('send')
-            ->with($this->user, 12, 'Called Jane today')
+            ->with($this->user, 12, 'Called Jane today', null)
             ->willReturn(new ChatTurnResult($conversation, 'turn-1', [$userMessage, $assistantMessage, $toolMessage], [$action]));
 
         $rateLimiter = $this->createMock(ChatRateLimiter::class);
@@ -91,6 +91,51 @@ final class AiChatControllerTest extends ControllerTestCase
         ]));
 
         $this->assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $response->getStatusCode());
+    }
+
+    public function testChatPassesPastedContentToTheAgent(): void
+    {
+        $conversation = $this->conversation(12, 'Called Jane');
+        $userMessage = $this->message(40, AiMessageRole::User, 'Called Jane today');
+
+        $agent = $this->createMock(ChatAgent::class);
+        $agent->expects($this->once())
+            ->method('send')
+            ->with($this->user, 12, 'Called Jane today', 'Dear candidate, we regret to inform you…')
+            ->willReturn(new ChatTurnResult($conversation, 'turn-1', [$userMessage], []));
+
+        $controller = $this->controller($agent, $this->createMock(ChatRateLimiter::class), $this->createMock(ConversationManager::class));
+        $this->bindController($controller);
+
+        $response = $controller->chat($this->jsonRequest('POST', '/api/ai/chat', [
+            'conversationId' => 12,
+            'message' => 'Called Jane today',
+            'pastedContent' => 'Dear candidate, we regret to inform you…',
+        ]));
+
+        $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
+    }
+
+    public function testChatIgnoresABlankPastedContent(): void
+    {
+        $conversation = $this->conversation(12, 'Called Jane');
+        $userMessage = $this->message(40, AiMessageRole::User, 'Called Jane today');
+
+        $agent = $this->createMock(ChatAgent::class);
+        $agent->expects($this->once())
+            ->method('send')
+            ->with($this->user, null, 'Called Jane today', null)
+            ->willReturn(new ChatTurnResult($conversation, 'turn-1', [$userMessage], []));
+
+        $controller = $this->controller($agent, $this->createMock(ChatRateLimiter::class), $this->createMock(ConversationManager::class));
+        $this->bindController($controller);
+
+        $response = $controller->chat($this->jsonRequest('POST', '/api/ai/chat', [
+            'message' => 'Called Jane today',
+            'pastedContent' => '   ',
+        ]));
+
+        $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
     }
 
     public function testChatMapsConfigurationProblemsTo503(): void

@@ -61,6 +61,17 @@ final class ContactServiceTest extends TestCase
         $service->create($this->createPerson(5), ['date' => 'not-a-date']);
     }
 
+    public function testCreateRejectsACalendarDateThatDoesNotExist(): void
+    {
+        $service = new ContactService($this->createMock(EntityManagerInterface::class));
+
+        $this->expectException(DomainValidationException::class);
+        $this->expectExceptionMessage('A valid date (YYYY-MM-DD) is required.');
+
+        // PHP's parser would silently normalise this to 2027-03-03.
+        $service->create($this->createPerson(5), ['date' => '2027-02-31']);
+    }
+
     public function testUpdateModifiesSuppliedFields(): void
     {
         $contact = $this->createContact(8);

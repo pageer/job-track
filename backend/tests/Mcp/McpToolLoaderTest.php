@@ -125,6 +125,37 @@ final class McpToolLoaderTest extends TestCase
         $this->assertSame('{"error": "truncat', $handler([]));
     }
 
+    public function testTheHandlerSurfacesExecutorErrorsAsToolCallErrors(): void
+    {
+        $executor = $this->createMock(ToolExecutor::class);
+        $executor->method('execute')->willReturn([
+            'content' => '{"error":"Job not found."}',
+            'actions' => [],
+        ]);
+
+        $handler = $this->registeredHandler(new StubTool(), $executor);
+
+        try {
+            $handler([]);
+            $this->fail('Expected a ToolCallException.');
+        } catch (ToolCallException $exception) {
+            $this->assertSame('Job not found.', $exception->getMessage());
+        }
+    }
+
+    public function testAnErrorKeyAmongOtherDataIsNotTreatedAsAFailure(): void
+    {
+        $executor = $this->createMock(ToolExecutor::class);
+        $executor->method('execute')->willReturn([
+            'content' => '{"job":{"id":9},"error":null}',
+            'actions' => [],
+        ]);
+
+        $handler = $this->registeredHandler(new StubTool(), $executor);
+
+        $this->assertSame(['job' => ['id' => 9], 'error' => null], $handler([]));
+    }
+
     private function registeredHandler(
         ToolContract $tool,
         ToolExecutor $executor,

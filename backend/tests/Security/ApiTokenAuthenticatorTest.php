@@ -35,7 +35,10 @@ final class ApiTokenAuthenticatorTest extends TestCase
 
     public function testAuthenticateRejectsAMissingHeader(): void
     {
-        $authenticator = $this->authenticator();
+        $limiter = $this->createMock(McpAuthLimiter::class);
+        $limiter->expects($this->once())->method('recordFailure')->with('127.0.0.1');
+
+        $authenticator = new ApiTokenAuthenticator($this->createMock(ApiTokenService::class), $limiter);
 
         try {
             $authenticator->authenticate(Request::create('/mcp'));

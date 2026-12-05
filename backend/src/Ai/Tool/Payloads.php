@@ -8,6 +8,7 @@ use App\Entity\Company;
 use App\Entity\Contact;
 use App\Entity\Job;
 use App\Entity\JobActivity;
+use App\Entity\JobNote;
 use App\Entity\Person;
 
 /**
@@ -92,6 +93,19 @@ final class Payloads
                 'actionDate' => Dates::date($application->getActionDate()),
                 'notes' => $application->getNotes(),
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function jobNote(JobNote $note): array
+    {
+        return [
+            'id' => $note->getId(),
+            'jobId' => $note->getJob()?->getId(),
+            'content' => $note->getContent(),
+            'createdAt' => Dates::dateTime($note->getCreatedAt()),
         ];
     }
 

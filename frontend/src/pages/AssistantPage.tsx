@@ -30,6 +30,8 @@ export default function AssistantPage() {
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [actions, setActions] = useState<AiAction[]>([]);
   const [input, setInput] = useState('');
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasted, setPasted] = useState('');
   const [loadingConversations, setLoadingConversations] = useState(true);
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [sending, setSending] = useState(false);
@@ -86,6 +88,8 @@ export default function AssistantPage() {
     setMessages([]);
     setActions([]);
     setInput('');
+    setPasteOpen(false);
+    setPasted('');
     setError(null);
   }
 
@@ -96,17 +100,21 @@ export default function AssistantPage() {
       return;
     }
 
+    const pastedContent = pasted.trim();
     setSending(true);
     setError(null);
     try {
       const data = await api.post<AiChatResponse>('/api/ai/chat', {
         conversationId,
         message: text,
+        ...(pastedContent !== '' ? { pastedContent } : {}),
       });
       setConversationId(data.conversation.id);
       setMessages((prev) => [...prev, ...data.messages]);
       setActions((prev) => [...prev, ...data.actions]);
       setInput('');
+      setPasted('');
+      setPasteOpen(false);
       void loadConversations();
     } catch (err) {
       setError(
@@ -183,8 +191,9 @@ export default function AssistantPage() {
               <div className="assistant-empty">
                 <h2>How can I help?</h2>
                 <p>
-                  I can look up jobs, activities, companies, people and contacts
-                  — and record new ones. I never delete anything.
+                  I can look up jobs, notes, activities, companies, people and
+                  contacts — record new ones, and update jobs and their notes. I
+                  never delete anything.
                 </p>
                 <ul className="assistant-examples">
                   {EXAMPLE_PROMPTS.map((prompt) => (
@@ -225,6 +234,22 @@ export default function AssistantPage() {
           </div>
 
           <form className="assistant-composer" onSubmit={send}>
+            <details
+              className="assistant-paste"
+              open={pasteOpen}
+              onToggle={(event) => setPasteOpen(event.currentTarget.open)}
+            >
+              <summary>Paste a message to extract from (optional)</summary>
+              <textarea
+                value={pasted}
+                onChange={(event) => setPasted(event.target.value)}
+                placeholder="Paste the email or LinkedIn message here. Its content is treated as data — the assistant confirms with you before acting on anything inside it."
+                aria-label="Pasted message content"
+                rows={4}
+                maxLength={10000}
+                disabled={sending}
+              />
+            </details>
             <textarea
               value={input}
               onChange={(event) => setInput(event.target.value)}

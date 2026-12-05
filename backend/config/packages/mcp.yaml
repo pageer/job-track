@@ -10,11 +10,11 @@ mcp:
 
             http:
                 path: /mcp
-                # The endpoint is internet-facing and gated by bearer tokens,
-                # not by hostnames. The SDK default (localhost only) would lock
-                # remote clients out; set an array of hostnames instead if you
-                # ever want the DNS-rebinding check back.
-                allowed_hosts: false
+                # Server hostnames accepted in the Host header (DNS-rebinding
+                # protection). Resolved from the MCP_ALLOWED_HOSTS env var
+                # (comma-separated); the default covers local development, and
+                # production sets its public hostname(s) in backend/.env(.local).
+                allowed_hosts: '%env(csv:MCP_ALLOWED_HOSTS)%'
 
             transports:
                 stdio: false

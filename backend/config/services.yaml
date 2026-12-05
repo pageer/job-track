@@ -10,6 +10,10 @@ parameters:
     # Comma-separated OpenRouter model slugs. The first model is preferred and
     # later models are fallbacks, so keep the generic "openrouter/free" last.
     env(OPENROUTER_MODELS): 'openrouter/free'
+    # Hostnames the MCP endpoint accepts in the Host header (DNS-rebinding
+    # protection). Server hostnames only — not client hosts. Production must
+    # set this to the public name clients connect to.
+    env(MCP_ALLOWED_HOSTS): 'localhost,127.0.0.1,[::1]'
     # Chat agent models. The first model that answers wins for the turn; later
     # entries are fallbacks, so keep the generic "openrouter/free" last.
     env(OPENROUTER_CHAT_MODELS): 'nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3-ultra-550b-a55b:free,stealth/crouton-alpha,openrouter/free'
@@ -48,6 +52,8 @@ services:
                 - '@App\Ai\Tool\SearchJobsTool'
                 - '@App\Ai\Tool\GetJobTool'
                 - '@App\Ai\Tool\UpdateJobTool'
+                - '@App\Ai\Tool\CreateJobNoteTool'
+                - '@App\Ai\Tool\UpdateJobNoteTool'
                 - '@App\Ai\Tool\ListJobActivitiesTool'
                 - '@App\Ai\Tool\GetJobActivityTool'
                 - '@App\Ai\Tool\CreatePersonTool'

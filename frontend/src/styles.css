@@ -2033,6 +2033,7 @@ a:hover {
 
 .assistant-composer {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: flex-end;
   border-top: 1px solid var(--color-border);
@@ -2053,6 +2054,33 @@ a:hover {
 }
 
 .assistant-composer textarea:focus {
+  outline: 2px solid rgba(37, 99, 235, 0.25);
+  border-color: var(--color-primary);
+}
+
+.assistant-paste {
+  flex-basis: 100%;
+}
+
+.assistant-paste summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  margin-bottom: 0.4rem;
+}
+
+.assistant-paste textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+  color: inherit;
+  background: var(--color-surface);
+}
+
+.assistant-paste textarea:focus {
   outline: 2px solid rgba(37, 99, 235, 0.25);
   border-color: var(--color-primary);
 }

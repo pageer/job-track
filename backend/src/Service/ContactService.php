@@ -7,6 +7,7 @@ namespace App\Service;
 use App\Entity\Contact;
 use App\Entity\Person;
 use App\Exception\DomainValidationException;
+use App\Service\IsoDate;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -75,9 +76,7 @@ class ContactService
             return null;
         }
 
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-
-        return false === $date ? null : $date;
+        return IsoDate::parse($value);
     }
 
     private static function nullableString(mixed $value): ?string
