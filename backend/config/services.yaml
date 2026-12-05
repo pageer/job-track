@@ -21,9 +21,6 @@ parameters:
     # real client IPs — required for the per-IP MCP auth limiter when Apache
     # sits behind a TLS terminator. Never set to '*'.
     env(TRUSTED_PROXIES): null
-    # Chat agent models. The first model that answers wins for the turn; later
-    # entries are fallbacks, so keep the generic "openrouter/free" last.
-    env(OPENROUTER_CHAT_MODELS): 'nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3-ultra-550b-a55b:free,stealth/crouton-alpha,openrouter/free'
 
 services:
     # default configuration for services in *this* file
@@ -43,13 +40,8 @@ services:
             $apiKey: '%env(OPENROUTER_API_KEY)%'
             $models: '%env(csv:OPENROUTER_MODELS)%'
 
-    App\Ai\ChatAgent:
-        arguments:
-            $apiKey: '%env(OPENROUTER_API_KEY)%'
-            $models: '%env(csv:OPENROUTER_CHAT_MODELS)%'
-
-    # Explicit tool catalog: the same list feeds the chat agent and is bridged
-    # to the MCP endpoint by App\Mcp\McpToolLoader.
+    # Explicit tool catalog: bridged to the MCP endpoint by
+    # App\Mcp\McpToolLoader.
     App\Ai\Tool\ToolRegistry:
         arguments:
             $tools:

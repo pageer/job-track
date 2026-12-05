@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Ai\Tool;
 
-use App\Entity\AiAction;
-use App\Entity\AiConversation;
 use App\Entity\User;
 use App\Exception\DomainValidationException;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 
 /**
- * Runs one tool call in its own transaction, records the resulting audit rows
- * and converts expected failures into tool-result errors for the model.
+ * Runs one tool call in its own transaction and converts expected failures
+ * into tool-result errors. Write-tool actions are logged via Monolog rather
+ * than stored in a database audit table.
  */
 class ToolExecutor
 {
@@ -20,64 +20,49 @@ class ToolExecutor
 
     public function __construct(
         private EntityManagerInterface $entityManager,
+        private LoggerInterface $logger,
     ) {
     }
 
     /**
-     * Runs one tool call inside its own transaction and records audit rows.
+     * Runs one tool call inside its own transaction and logs audit entries.
      *
      * @param array<string, mixed> $args
-     * @param ?AiConversation      $conversation null for MCP calls, which run without a chat conversation
-     *
-     * @return array{content: string, actions: list<AiAction>}
      */
-    public function execute(Tool $tool, User $user, ?AiConversation $conversation, string $turnId, array $args): array
+    public function execute(Tool $tool, User $user, string $turnId, array $args): string
     {
         // Expected failures (validation, unknown ids) must be caught INSIDE the
         // transactional callback: an exception escaping wrapInTransaction()
         // makes Doctrine roll back AND close the EntityManager, which would
         // crash the caller's next flush instead of returning an error result.
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($tool, $user, $conversation, $turnId, $args): array {
+            return $this->entityManager->wrapInTransaction(function () use ($tool, $user, $turnId, $args): string {
                 try {
                     $result = $tool($user, $args);
 
-                    $actions = [];
                     foreach ($result->actions as $draft) {
-                        $action = new AiAction();
-                        $action->setConversation($conversation)
-                            ->setUser($user)
-                            ->setTurnId($turnId)
-                            ->setToolName($draft->toolName)
-                            ->setOperation($draft->operation)
-                            ->setEntityType($draft->entityType)
-                            ->setEntityId($draft->entityId)
-                            ->setTargetId($draft->targetId)
-                            ->setSummary($draft->summary)
-                            ->setChanges($draft->changes);
-
-                        $this->entityManager->persist($action);
-                        $actions[] = $action;
+                        $this->logger->info('MCP tool write', [
+                            'turnId' => $turnId,
+                            'userId' => $user->getId(),
+                            'tool' => $draft->toolName,
+                            'operation' => $draft->operation->value,
+                            'entityType' => $draft->entityType,
+                            'entityId' => $draft->entityId,
+                            'targetId' => $draft->targetId,
+                            'summary' => $draft->summary,
+                            'fields' => array_column($draft->changes, 'field'),
+                        ]);
                     }
 
-                    return [
-                        'content' => $this->encode($result->data),
-                        'actions' => $actions,
-                    ];
+                    return $this->encode($result->data);
                 } catch (DomainValidationException | \InvalidArgumentException $exception) {
-                    return [
-                        'content' => $this->encode(['error' => $exception->getMessage()]),
-                        'actions' => [],
-                    ];
+                    return $this->encode(['error' => $exception->getMessage()]);
                 }
             });
         } catch (DomainValidationException | \InvalidArgumentException $exception) {
             // Reached only if the callback itself failed before the tool ran;
             // kept so the contract (error-as-result) still holds.
-            return [
-                'content' => $this->encode(['error' => $exception->getMessage()]),
-                'actions' => [],
-            ];
+            return $this->encode(['error' => $exception->getMessage()]);
         }
     }
 

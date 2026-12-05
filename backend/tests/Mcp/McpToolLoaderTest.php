@@ -51,14 +51,10 @@ final class McpToolLoaderTest extends TestCase
             ->with(
                 $this->callback(fn (ToolContract $tool): bool => 'stub_tool' === $tool->name()),
                 $this->callback(fn (User $user): bool => 1 === $user->getId()),
-                null,
                 $this->callback(fn (string $turnId): bool => 1 === preg_match('/^[0-9a-f-]{36}$/', $turnId)),
                 $this->callback(fn (array $args): bool => ['jobId' => 9] === $args),
             )
-            ->willReturn([
-                'content' => '{"job":{"id":9,"status":"rejected"}}',
-                'actions' => [],
-            ]);
+            ->willReturn('{"job":{"id":9,"status":"rejected"}}');
 
         $handler = $this->registeredHandler(new StubTool(), $executor);
 
@@ -115,10 +111,7 @@ final class McpToolLoaderTest extends TestCase
     public function testTheHandlerSendsTruncatedExecutorOutputAsText(): void
     {
         $executor = $this->createMock(ToolExecutor::class);
-        $executor->method('execute')->willReturn([
-            'content' => '{"error": "truncat',
-            'actions' => [],
-        ]);
+        $executor->method('execute')->willReturn('{"error": "truncat');
 
         $handler = $this->registeredHandler(new StubTool(), $executor);
 
@@ -128,10 +121,7 @@ final class McpToolLoaderTest extends TestCase
     public function testTheHandlerSurfacesExecutorErrorsAsToolCallErrors(): void
     {
         $executor = $this->createMock(ToolExecutor::class);
-        $executor->method('execute')->willReturn([
-            'content' => '{"error":"Job not found."}',
-            'actions' => [],
-        ]);
+        $executor->method('execute')->willReturn('{"error":"Job not found."}');
 
         $handler = $this->registeredHandler(new StubTool(), $executor);
 
@@ -146,10 +136,7 @@ final class McpToolLoaderTest extends TestCase
     public function testAnErrorKeyAmongOtherDataIsNotTreatedAsAFailure(): void
     {
         $executor = $this->createMock(ToolExecutor::class);
-        $executor->method('execute')->willReturn([
-            'content' => '{"job":{"id":9},"error":null}',
-            'actions' => [],
-        ]);
+        $executor->method('execute')->willReturn('{"job":{"id":9},"error":null}');
 
         $handler = $this->registeredHandler(new StubTool(), $executor);
 

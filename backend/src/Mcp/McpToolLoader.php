@@ -75,12 +75,12 @@ final class McpToolLoader implements LoaderInterface
             }
 
             $turnId = McpToolLoader::newTurnId();
-            $result = $executor->execute($tool, $user, null, $turnId, $arguments);
+            $content = $executor->execute($tool, $user, $turnId, $arguments);
 
-            // ToolExecutor encodes to JSON for the chat model; decode back so
-            // MCP clients get structured content. A truncated payload fails to
+            // ToolExecutor encodes the result as JSON; decode it so MCP
+            // clients get structured content. A truncated payload fails to
             // decode and is sent as plain text instead.
-            $data = json_decode($result['content'], true);
+            $data = json_decode($content, true);
 
             // Expected domain/validation failures come back as a lone
             // {"error": …} result; surface them as MCP tool errors so clients
@@ -93,7 +93,7 @@ final class McpToolLoader implements LoaderInterface
                 throw new ToolCallException($data['error']);
             }
 
-            return \is_array($data) ? $data : $result['content'];
+            return \is_array($data) ? $data : $content;
         };
 
         return \Closure::bind($closure, null, ReferenceHandler::class);

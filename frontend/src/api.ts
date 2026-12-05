@@ -21,13 +21,10 @@ export function setCsrfToken(token: string | null): void {
 
 export class ApiError extends Error {
   readonly status: number;
-  /** Parsed response body, when the server sent JSON. */
-  readonly body: unknown;
 
-  constructor(status: number, message: string, body: unknown = null) {
+  constructor(status: number, message: string) {
     super(message);
     this.status = status;
-    this.body = body;
   }
 }
 
@@ -93,11 +90,7 @@ async function request<T>(
       'error' in data &&
       typeof (data as { error: unknown }).error === 'string'
     ) {
-      throw new ApiError(
-        response.status,
-        (data as { error: string }).error,
-        data,
-      );
+      throw new ApiError(response.status, (data as { error: string }).error);
     }
     throw new ApiError(response.status, `Request failed (${response.status}).`);
   }

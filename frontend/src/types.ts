@@ -190,55 +190,6 @@ export interface PersonDetail extends Person {
   contacts: Contact[];
 }
 
-export interface AiConversation {
-  id: number;
-  title: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type AiMessageRole = 'user' | 'assistant' | 'tool';
-
-export interface AiMessage {
-  id: number;
-  turnId: string;
-  role: AiMessageRole;
-  content: string | null;
-  model: string | null;
-  createdAt: string;
-}
-
-export type AiActionOperation = 'create' | 'update';
-
-export interface AiActionChange {
-  field: string;
-  before: unknown;
-  after: unknown;
-}
-
-export interface AiAction {
-  id: number;
-  turnId: string;
-  toolName: string;
-  operation: AiActionOperation;
-  entityType: string;
-  entityId: number | null;
-  targetId: number | null;
-  summary: string;
-  changes: AiActionChange[];
-  createdAt: string;
-}
-
-export interface AiChatResponse {
-  conversation: AiConversation;
-  messages: AiMessage[];
-  actions: AiAction[];
-}
-
-export interface AiConversationList {
-  conversations: AiConversation[];
-}
-
 export const JOB_STATUSES: JobStatus[] = [
   'investigating',
   'applied',

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import type { ApiTokenInfo } from '../apiTokens';
 import type { OneDriveStatus } from '../types';
 import ProfilePage from './ProfilePage';
@@ -257,5 +257,140 @@ describe('ProfilePage API tokens', () => {
     expect(await screen.findByText('expired')).toBeInTheDocument();
     expect(screen.getByText(/Expired /)).toBeInTheDocument();
     expect(screen.getByText(/Never used/)).toBeInTheDocument();
+  });
+
+  it('shows OneDrive status variants', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+      if (path === '/api/tokens') {
+        return { tokens: [] };
+      }
+      return {
+        ...status,
+        clientConfigured: false,
+        connected: false,
+        accountEmail: null,
+        accountDisplayName: null,
+        folders: [],
+        folderPath: null,
+      };
+    });
+
+    render(<ProfilePage />);
+
+    expect(
+      await screen.findByText('OneDrive is not configured on the server.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('No OneDrive folders configured yet.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('No API tokens yet.')).toBeInTheDocument();
+  });
+
+  it('shows the not-connected OneDrive state and falls back to folderPath', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+      if (path === '/api/tokens') {
+        return { tokens: [] };
+      }
+      return {
+        ...status,
+        clientConfigured: true,
+        connected: false,
+        accountEmail: null,
+        accountDisplayName: null,
+        folders: null,
+        folderPath: 'Resumes',
+      };
+    });
+
+    render(<ProfilePage />);
+
+    expect(
+      await screen.findByText(
+        'OneDrive is not connected yet. You can connect from the file picker.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Resumes')).toBeInTheDocument();
+  });
+
+  it('surfaces a token-list load failure', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+      if (path === '/api/tokens') {
+        throw new Error('down');
+      }
+      return status;
+    });
+
+    render(<ProfilePage />);
+
+    expect(
+      await screen.findByText('Failed to load your API tokens.'),
+    ).toBeInTheDocument();
+  });
+
+  it('rejects overly long folder names before saving', async () => {
+    mockGet();
+
+    render(<ProfilePage />);
+
+    const input = await screen.findByLabelText('Add a folder');
+    fireEvent.change(input, { target: { value: 'x'.repeat(256) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(
+      screen.getByText('Folder paths must be 255 characters or fewer.'),
+    ).toBeInTheDocument();
+  });
+
+  it('surfaces a token creation failure', async () => {
+    mockGet();
+    vi.spyOn(api, 'post').mockRejectedValueOnce(
+      new ApiError(422, 'A label of 1-64 characters is required.'),
+    );
+
+    render(<ProfilePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New token' }));
+    fireEvent.change(screen.getByLabelText('Token label'), {
+      target: { value: 'Desktop' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('A label of 1-64 characters is required.'),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('does not regenerate when confirmation is cancelled', async () => {
+    mockGet();
+    vi.spyOn(window, 'confirm').mockImplementation(() => false);
+    const post = vi.spyOn(api, 'post');
+
+    render(<ProfilePage />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Regenerate Work laptop' }),
+    );
+
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a token deletion failure', async () => {
+    mockGet();
+    vi.spyOn(window, 'confirm').mockImplementation(() => true);
+    vi.spyOn(api, 'delete').mockRejectedValueOnce(
+      new ApiError(500, 'Server error.'),
+    );
+
+    render(<ProfilePage />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Delete Work laptop' }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Server error.')).toBeInTheDocument();
+    });
   });
 });

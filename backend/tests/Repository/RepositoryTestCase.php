@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Repository;
 
-use App\Entity\AiAction;
-use App\Entity\AiConversation;
-use App\Entity\AiMessage;
 use App\Entity\Application;
 use App\Entity\Company;
 use App\Entity\Contact;
@@ -16,8 +13,6 @@ use App\Entity\JobActivity;
 use App\Entity\JobSearch;
 use App\Entity\Person;
 use App\Entity\User;
-use App\Enum\AiActionOperation;
-use App\Enum\AiMessageRole;
 use App\Enum\JobStatus;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -176,54 +171,6 @@ abstract class RepositoryTestCase extends TestCase
         $this->persistAndFlush($interview);
 
         return $interview;
-    }
-
-    protected function createAiConversation(User $user, string $title = 'Chat'): AiConversation
-    {
-        $conversation = new AiConversation();
-        $conversation->setUser($user)->setTitle($title);
-        $this->persistAndFlush($conversation);
-
-        return $conversation;
-    }
-
-    protected function createAiMessage(
-        AiConversation $conversation,
-        AiMessageRole $role = AiMessageRole::User,
-        string $turnId = 'turn-1',
-        ?string $content = 'Hello',
-    ): AiMessage {
-        $message = new AiMessage();
-        $message
-            ->setConversation($conversation)
-            ->setRole($role)
-            ->setTurnId($turnId)
-            ->setContent($content);
-        $this->persistAndFlush($message);
-
-        return $message;
-    }
-
-    protected function createAiAction(
-        AiConversation $conversation,
-        User $user,
-        string $turnId = 'turn-1',
-        string $entityType = 'person',
-        ?int $entityId = 1,
-    ): AiAction {
-        $action = new AiAction();
-        $action
-            ->setConversation($conversation)
-            ->setUser($user)
-            ->setTurnId($turnId)
-            ->setToolName('create_person')
-            ->setOperation(AiActionOperation::Create)
-            ->setEntityType($entityType)
-            ->setEntityId($entityId)
-            ->setSummary('Created a person');
-        $this->persistAndFlush($action);
-
-        return $action;
     }
 
     protected function setDateTime(object $entity, string $property, string $value): void

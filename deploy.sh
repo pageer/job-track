@@ -11,9 +11,6 @@
 #   - git, PHP 8.2+ with pdo_mysql, Composer
 #   - A .env.local in backend/ with production DATABASE_URL and APP_ENV=prod
 #   - Frontend assets are uploaded separately via push-assets.sh
-#   - PHP execution limit >= 180s for AI assistant turns (see "AI chat" in
-#     AGENTS.md): PHP max_execution_time, any FPM request_terminate_timeout,
-#     and the Apache Timeout must all allow a full turn.
 
 set -euo pipefail
 
