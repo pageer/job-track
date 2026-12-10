@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Layout from './Layout';
 
@@ -31,6 +37,15 @@ function renderLayout() {
       </Layout>
     </MemoryRouter>,
   );
+}
+
+function mobileNav(): HTMLElement {
+  const nav = document.querySelector('#main-nav');
+  if (!(nav instanceof HTMLElement)) {
+    throw new Error('Navigation was not rendered.');
+  }
+
+  return nav;
 }
 
 function openAccountMenu() {
@@ -105,5 +120,86 @@ describe('Layout account menu', () => {
     expect(
       within(menu).queryByRole('link', { name: 'Profile' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('closes the account menu on Escape', () => {
+    renderLayout();
+    openAccountMenu();
+    expect(screen.getByRole('link', { name: 'Profile' })).toBeVisible();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(
+      screen.queryByRole('link', { name: 'Profile' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('closes the account menu on a mobile-sized resize', async () => {
+    window.innerWidth = 700;
+    renderLayout();
+    const menu = openAccountMenu();
+    expect(within(menu).getByRole('link', { name: 'Profile' })).toBeVisible();
+
+    fireEvent.resize(window);
+
+    await waitFor(() => {
+      expect(
+        within(menu).queryByRole('link', { name: 'Profile' }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('opens and closes the mobile navigation', () => {
+    renderLayout();
+    const nav = mobileNav();
+    expect(nav).not.toHaveClass('open');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    expect(nav).toHaveClass('open');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }));
+    expect(nav).not.toHaveClass('open');
+  });
+
+  it('shows admin and logout actions in the mobile navigation', () => {
+    auth.user.roles = ['ROLE_ADMIN'];
+    renderLayout();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const nav = mobileNav();
+
+    expect(within(nav).getByText('Admin')).toBeInTheDocument();
+    expect(
+      within(nav).getByRole('link', { name: 'Profile' }),
+    ).toBeInTheDocument();
+    fireEvent.click(within(nav).getByRole('button', { name: 'Log out' }));
+
+    expect(auth.logout).toHaveBeenCalledTimes(1);
+    expect(nav).not.toHaveClass('open');
+  });
+
+  it('closes the mobile menu when Escape is pressed', () => {
+    renderLayout();
+    const nav = mobileNav();
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    expect(nav).toHaveClass('open');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(nav).not.toHaveClass('open');
+  });
+
+  it('closes the mobile menu when a desktop-sized resize occurs', async () => {
+    window.innerWidth = 800;
+    renderLayout();
+    const nav = mobileNav();
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    expect(nav).toHaveClass('open');
+
+    fireEvent.resize(window);
+
+    await waitFor(() => {
+      expect(nav).not.toHaveClass('open');
+    });
   });
 });

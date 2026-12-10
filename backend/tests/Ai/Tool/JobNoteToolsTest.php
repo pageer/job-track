@@ -8,29 +8,28 @@ use App\Ai\Tool\CreateJobNoteTool;
 use App\Ai\Tool\UpdateJobNoteTool;
 use App\Entity\Job;
 use App\Entity\JobNote;
-use App\Entity\JobSearch;
 use App\Entity\User;
 use App\Enum\AiActionOperation;
 use App\Repository\JobNoteRepository;
 use App\Repository\JobRepository;
+use App\Tests\EntityFactoryTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 
 final class JobNoteToolsTest extends TestCase
 {
+    use EntityFactoryTrait;
+
     private User $user;
 
     protected function setUp(): void
     {
-        $this->user = new User();
-        $this->setId($this->user, 1);
-        $this->user->setEmail('user@example.com')->setName('User');
+        $this->user = $this->makeUser(1);
     }
 
     public function testCreateJobNoteAddsANoteToAnOwnedJob(): void
     {
-        $job = $this->job(9, 'Backend Developer', 'FooCorp');
+        $job = $this->makeJob(9, 'Backend Developer', 'FooCorp');
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('findOneForUser')->with(1, 9)->willReturn($job);
 
@@ -78,7 +77,7 @@ final class JobNoteToolsTest extends TestCase
 
     public function testCreateJobNoteRejectsABlankNote(): void
     {
-        $job = $this->job(9, 'Backend Developer', 'FooCorp');
+        $job = $this->makeJob(9, 'Backend Developer', 'FooCorp');
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('findOneForUser')->willReturn($job);
 
@@ -95,10 +94,8 @@ final class JobNoteToolsTest extends TestCase
 
     public function testUpdateJobNoteReplacesTheContent(): void
     {
-        $job = $this->job(9, 'Backend Developer', 'FooCorp');
-        $note = new JobNote();
-        $this->setId($note, 4);
-        $note->setJob($job)->setContent('Old text');
+        $job = $this->makeJob(9, 'Backend Developer', 'FooCorp');
+        $note = $this->makeJobNote(4, $job, 'Old text');
 
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('findOneForUser')->with(1, 9)->willReturn($job);
@@ -127,8 +124,8 @@ final class JobNoteToolsTest extends TestCase
 
     public function testUpdateJobNoteRejectsANoteOnAnotherJob(): void
     {
-        $job = $this->job(9, 'Backend Developer', 'FooCorp');
-        $otherJob = $this->job(10, 'Other Role', 'BarCorp');
+        $job = $this->makeJob(9, 'Backend Developer', 'FooCorp');
+        $otherJob = $this->makeJob(10, 'Other Role', 'BarCorp');
         $note = new JobNote();
         $this->setId($note, 4);
         $note->setJob($otherJob)->setContent('Old text');
@@ -152,7 +149,7 @@ final class JobNoteToolsTest extends TestCase
 
     public function testUpdateJobNoteRejectsAnUnknownNote(): void
     {
-        $job = $this->job(9, 'Backend Developer', 'FooCorp');
+        $job = $this->makeJob(9, 'Backend Developer', 'FooCorp');
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('findOneForUser')->willReturn($job);
 
@@ -165,25 +162,5 @@ final class JobNoteToolsTest extends TestCase
         $this->expectExceptionMessage('Note not found.');
 
         $tool($this->user, ['jobId' => 9, 'noteId' => 4, 'content' => 'x']);
-    }
-
-    private function job(int $id, string $title, string $company): Job
-    {
-        $search = new JobSearch();
-        $search->setUser($this->user)->setName('Search');
-
-        $job = new Job();
-        $this->setId($job, $id);
-        $job->setJobSearch($search)
-            ->setTitle($title)
-            ->setCompany($company);
-
-        return $job;
-    }
-
-    private function setId(object $entity, int $id): void
-    {
-        $property = new ReflectionProperty($entity, 'id');
-        $property->setValue($entity, $id);
     }
 }

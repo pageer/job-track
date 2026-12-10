@@ -4,8 +4,8 @@ mcp:
             name: job-track
             version: '1.0.0'
             description: 'MCP tools for the job-track job application tracker.'
-            # Tools are registered programmatically by App\Mcp\McpToolLoader,
-            # which bridges the same tool catalog the AI chat agent uses.
+            # Tools are registered programmatically by App\Mcp\McpToolLoader
+            # from the explicit service allowlist in config/services.yaml.
             registry: '*'
 
             http:

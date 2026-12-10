@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Ai\Tool;
 
 use App\Ai\Tool\UpdateJobTool;
-use App\Entity\Company;
 use App\Entity\Job;
-use App\Entity\JobSearch;
 use App\Entity\User;
 use App\Enum\AiActionOperation;
 use App\Enum\JobStatus;
@@ -15,24 +13,24 @@ use App\Repository\CompanyRepository;
 use App\Repository\JobRepository;
 use App\Service\CompanyResolver;
 use App\Service\JobService;
+use App\Tests\EntityFactoryTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 
 final class UpdateJobToolTest extends TestCase
 {
+    use EntityFactoryTrait;
+
     private User $user;
 
     protected function setUp(): void
     {
-        $this->user = new User();
-        $this->setId($this->user, 1);
-        $this->user->setEmail('user@example.com')->setName('User');
+        $this->user = $this->makeUser(1);
     }
 
     public function testUpdateJobChangesStatusAndAudits(): void
     {
-        $job = $this->job(9, 'Backend Developer', 'FooCorp');
+        $job = $this->makeJob(9, 'Backend Developer', 'FooCorp');
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('findOneForUser')->with(1, 9)->willReturn($job);
 
@@ -62,7 +60,7 @@ final class UpdateJobToolTest extends TestCase
 
     public function testUpdateJobKeepsUnsuppliedFieldsUntouched(): void
     {
-        $job = $this->job(9, 'Backend Developer', 'FooCorp');
+        $job = $this->makeJob(9, 'Backend Developer', 'FooCorp');
         $job->setDescriptionUrl('https://example.com/job');
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('findOneForUser')->willReturn($job);
@@ -104,7 +102,7 @@ final class UpdateJobToolTest extends TestCase
 
     public function testUpdateJobRejectsAnInvalidStatus(): void
     {
-        $job = $this->job(9, 'Backend Developer', 'FooCorp');
+        $job = $this->makeJob(9, 'Backend Developer', 'FooCorp');
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('findOneForUser')->willReturn($job);
 
@@ -125,13 +123,11 @@ final class UpdateJobToolTest extends TestCase
 
     public function testUpdateJobRelinksTheCompanyWhenChanged(): void
     {
-        $job = $this->job(9, 'Backend Developer', 'FooCorp');
+        $job = $this->makeJob(9, 'Backend Developer', 'FooCorp');
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('findOneForUser')->willReturn($job);
 
-        $company = new Company();
-        $this->setId($company, 7);
-        $company->setUser($this->user)->setName('BarCorp');
+        $company = $this->makeCompany(7, 'BarCorp', $this->user);
 
         $companyRepository = $this->createMock(CompanyRepository::class);
         $companyRepository->method('findByNameForUser')->willReturn($company);
@@ -155,7 +151,7 @@ final class UpdateJobToolTest extends TestCase
 
     public function testUpdateJobRejectsADangerousUrl(): void
     {
-        $job = $this->job(9, 'Backend Developer', 'FooCorp');
+        $job = $this->makeJob(9, 'Backend Developer', 'FooCorp');
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('findOneForUser')->willReturn($job);
 
@@ -174,9 +170,30 @@ final class UpdateJobToolTest extends TestCase
         $tool($this->user, ['jobId' => 9, 'descriptionUrl' => 'javascript:alert(1)']);
     }
 
+    public function testUpdateJobRejectsABlankCompany(): void
+    {
+        $job = $this->makeJob(9, 'Backend Developer', 'FooCorp');
+        $jobRepository = $this->createMock(JobRepository::class);
+        $jobRepository->method('findOneForUser')->willReturn($job);
+
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects($this->never())->method('flush');
+
+        $tool = new UpdateJobTool(
+            $this->jobService($this->createMock(CompanyRepository::class), $entityManager),
+            $jobRepository,
+            $entityManager,
+        );
+
+        $this->expectException(\App\Exception\DomainValidationException::class);
+        $this->expectExceptionMessage('A company is required.');
+
+        $tool($this->user, ['jobId' => 9, 'company' => '   ']);
+    }
+
     public function testUpdateJobRequiresAtLeastOneField(): void
     {
-        $job = $this->job(9, 'Backend Developer', 'FooCorp');
+        $job = $this->makeJob(9, 'Backend Developer', 'FooCorp');
         $jobRepository = $this->createMock(JobRepository::class);
         $jobRepository->method('findOneForUser')->willReturn($job);
 
@@ -198,25 +215,5 @@ final class UpdateJobToolTest extends TestCase
     private function jobService(CompanyRepository $companyRepository, EntityManagerInterface $entityManager): JobService
     {
         return new JobService(new CompanyResolver($companyRepository, $entityManager));
-    }
-
-    private function job(int $id, string $title, string $company): Job
-    {
-        $search = new JobSearch();
-        $search->setUser($this->user)->setName('Search');
-
-        $job = new Job();
-        $this->setId($job, $id);
-        $job->setJobSearch($search)
-            ->setTitle($title)
-            ->setCompany($company);
-
-        return $job;
-    }
-
-    private function setId(object $entity, int $id): void
-    {
-        $property = new ReflectionProperty($entity, 'id');
-        $property->setValue($entity, $id);
     }
 }

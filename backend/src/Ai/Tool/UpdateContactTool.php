@@ -33,18 +33,13 @@ final class UpdateContactTool implements Tool
 
     public function schema(): array
     {
-        return [
-            'type' => 'object',
-            'properties' => [
-                'personId' => ['type' => 'integer', 'minimum' => 1],
-                'contactId' => ['type' => 'integer', 'minimum' => 1],
-                'date' => ['type' => 'string', 'description' => 'New date (YYYY-MM-DD).'],
-                'description' => ['type' => 'string'],
-                'needsFollowUp' => ['type' => 'boolean'],
-            ],
-            'required' => ['personId', 'contactId'],
-            'additionalProperties' => false,
-        ];
+        return Schemas::object([
+            'personId' => ['type' => 'integer', 'minimum' => 1],
+            'contactId' => ['type' => 'integer', 'minimum' => 1],
+            'date' => ['type' => 'string', 'description' => 'New date (YYYY-MM-DD).'],
+            'description' => ['type' => 'string'],
+            'needsFollowUp' => ['type' => 'boolean'],
+        ], ['personId', 'contactId']);
     }
 
     public function __invoke(User $user, array $args): ToolResult

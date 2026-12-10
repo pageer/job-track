@@ -5,7 +5,6 @@ import {
   expiryLabel,
   lastUsedLabel,
   prefixLabel,
-  TOKEN_SHOWN_ONCE_NOTICE,
   validateExpiryInput,
   type ApiTokenInfo,
   type CreatedApiTokenResponse,
@@ -379,7 +378,7 @@ export default function ProfilePage() {
 
             {revealed && (
               <div className="token-reveal">
-                <p className="token-notice">{TOKEN_SHOWN_ONCE_NOTICE}</p>
+                <p className="token-notice">{revealed.notice}</p>
                 <div className="field-row">
                   <code className="token-plaintext">{revealed.plaintext}</code>
                   <button

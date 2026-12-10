@@ -6,34 +6,28 @@ namespace App\Tests\Mcp;
 
 use App\Ai\Tool\Tool as ToolContract;
 use App\Ai\Tool\ToolExecutor;
-use App\Ai\Tool\ToolRegistry;
-use App\Ai\Tool\ToolResult;
 use App\Entity\User;
 use App\Mcp\McpToolLoader;
 use App\Mcp\McpToolRateLimiter;
+use App\Tests\EntityFactoryTrait;
+use Mcp\Capability\Registry\ToolReference;
 use Mcp\Capability\RegistryInterface;
 use Mcp\Exception\ToolCallException;
 use Mcp\Schema\Tool;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 
 final class McpToolLoaderTest extends TestCase
 {
+    use EntityFactoryTrait;
+
     public function testLoadRegistersEveryCatalogToolWithItsSchema(): void
     {
         $registered = [];
-        $registry = $this->createMock(RegistryInterface::class);
-        $registry->method('registerTool')->willReturnCallback(
-            function (Tool $tool, $handler) use (&$registered) {
-                $registered[$tool->name] = [$tool, $handler];
-
-                return $this->createMock(\Mcp\Capability\Registry\ToolReference::class);
-            },
-        );
-
-        $this->loader([new StubTool(), new OtherStubTool()], null, null, $registry)->load($registry);
+        $registry = $this->registry($registered);
+        $this->loader([$this->stubTool(), $this->stubTool('other_stub_tool')])->load($registry);
 
         $this->assertCount(2, $registered);
         $this->assertArrayHasKey('stub_tool', $registered);
@@ -56,37 +50,22 @@ final class McpToolLoaderTest extends TestCase
             )
             ->willReturn('{"job":{"id":9,"status":"rejected"}}');
 
-        $handler = $this->registeredHandler(new StubTool(), $executor);
+        $handler = $this->registeredHandler($this->loader([$this->stubTool()], $executor));
 
-        $result = $handler(['jobId' => 9, '_session' => 'session', '_request' => 'request']);
-
-        $this->assertSame(['job' => ['id' => 9, 'status' => 'rejected']], $result);
+        $this->assertSame(
+            ['job' => ['id' => 9, 'status' => 'rejected']],
+            $handler(['jobId' => 9, '_session' => 'session', '_request' => 'request']),
+        );
     }
 
     public function testTheHandlerRequiresAnAuthenticatedUser(): void
     {
-        $loader = new McpToolLoader(
-            new ToolRegistry([new StubTool()]),
-            $this->createMock(ToolExecutor::class),
-            $this->nullLimiter(),
-            new TokenStorage(),
-        );
-
-        $captured = null;
-        $registry = $this->createMock(RegistryInterface::class);
-        $registry->method('registerTool')->willReturnCallback(function (Tool $definition, $handler) use (&$captured) {
-            $captured = $handler;
-
-            return $this->createMock(\Mcp\Capability\Registry\ToolReference::class);
-        });
-        $loader->load($registry);
-
-        $this->assertInstanceOf(\Closure::class, $captured);
+        $handler = $this->registeredHandler($this->loader([$this->stubTool()], tokenStorage: new TokenStorage()));
 
         $this->expectException(ToolCallException::class);
         $this->expectExceptionMessage('Authentication required.');
 
-        $captured([]);
+        $handler([]);
     }
 
     public function testTheHandlerRejectsACallWhenTheRateLimitIsExhausted(): void
@@ -94,18 +73,12 @@ final class McpToolLoaderTest extends TestCase
         $limiter = $this->createMock(McpToolRateLimiter::class);
         $limiter->method('consume')->willReturn(90);
 
-        $handler = $this->registeredHandler(
-            new StubTool(),
-            $this->createMock(ToolExecutor::class),
-            $limiter,
-        );
+        $handler = $this->registeredHandler($this->loader([$this->stubTool()], limiter: $limiter));
 
-        try {
-            $handler([]);
-            $this->fail('Expected a ToolCallException.');
-        } catch (ToolCallException $exception) {
-            $this->assertStringContainsString('Try again in 90 seconds', $exception->getMessage());
-        }
+        $this->expectException(ToolCallException::class);
+        $this->expectExceptionMessage('Try again in 90 seconds');
+
+        $handler([]);
     }
 
     public function testTheHandlerSendsTruncatedExecutorOutputAsText(): void
@@ -113,7 +86,7 @@ final class McpToolLoaderTest extends TestCase
         $executor = $this->createMock(ToolExecutor::class);
         $executor->method('execute')->willReturn('{"error": "truncat');
 
-        $handler = $this->registeredHandler(new StubTool(), $executor);
+        $handler = $this->registeredHandler($this->loader([$this->stubTool()], $executor));
 
         $this->assertSame('{"error": "truncat', $handler([]));
     }
@@ -123,14 +96,12 @@ final class McpToolLoaderTest extends TestCase
         $executor = $this->createMock(ToolExecutor::class);
         $executor->method('execute')->willReturn('{"error":"Job not found."}');
 
-        $handler = $this->registeredHandler(new StubTool(), $executor);
+        $handler = $this->registeredHandler($this->loader([$this->stubTool()], $executor));
 
-        try {
-            $handler([]);
-            $this->fail('Expected a ToolCallException.');
-        } catch (ToolCallException $exception) {
-            $this->assertSame('Job not found.', $exception->getMessage());
-        }
+        $this->expectException(ToolCallException::class);
+        $this->expectExceptionMessage('Job not found.');
+
+        $handler([]);
     }
 
     public function testAnErrorKeyAmongOtherDataIsNotTreatedAsAFailure(): void
@@ -138,34 +109,44 @@ final class McpToolLoaderTest extends TestCase
         $executor = $this->createMock(ToolExecutor::class);
         $executor->method('execute')->willReturn('{"job":{"id":9},"error":null}');
 
-        $handler = $this->registeredHandler(new StubTool(), $executor);
+        $handler = $this->registeredHandler($this->loader([$this->stubTool()], $executor));
 
         $this->assertSame(['job' => ['id' => 9], 'error' => null], $handler([]));
     }
 
-    private function registeredHandler(
-        ToolContract $tool,
-        ToolExecutor $executor,
-        ?McpToolRateLimiter $limiter = null,
-    ): \Closure {
-        $captured = null;
+    /**
+     * @param array<string, array{0: Tool, 1: \Closure}> $registered
+     */
+    private function registry(array &$registered): RegistryInterface
+    {
         $registry = $this->createMock(RegistryInterface::class);
-        $registry->method('registerTool')->willReturnCallback(function (Tool $definition, $handler) use (&$captured) {
-            $captured = $handler;
+        $registry->method('registerTool')->willReturnCallback(
+            function (Tool $tool, $handler) use (&$registered) {
+                $registered[$tool->name] = [$tool, $handler];
 
-            return $this->createMock(\Mcp\Capability\Registry\ToolReference::class);
-        });
+                return $this->createStub(ToolReference::class);
+            },
+        );
 
-        $this->loader(
-            [$tool],
-            $executor,
-            $limiter ?? $this->nullLimiter(),
-            $registry,
-        )->load($registry);
+        return $registry;
+    }
 
-        $this->assertInstanceOf(\Closure::class, $captured);
+    private function registeredHandler(McpToolLoader $loader): \Closure
+    {
+        $registered = [];
+        $loader->load($this->registry($registered));
 
-        return $captured;
+        return $registered[array_key_first($registered)][1];
+    }
+
+    private function stubTool(string $name = 'stub_tool'): ToolContract
+    {
+        $tool = $this->createStub(ToolContract::class);
+        $tool->method('name')->willReturn($name);
+        $tool->method('description')->willReturn('A stub tool.');
+        $tool->method('schema')->willReturn(['type' => 'object', 'properties' => ['jobId' => ['type' => 'integer']]]);
+
+        return $tool;
     }
 
     /**
@@ -175,13 +156,13 @@ final class McpToolLoaderTest extends TestCase
         array $tools,
         ?ToolExecutor $executor = null,
         ?McpToolRateLimiter $limiter = null,
-        ?RegistryInterface $registry = null,
+        ?TokenStorageInterface $tokenStorage = null,
     ): McpToolLoader {
         return new McpToolLoader(
-            new ToolRegistry($tools),
+            $tools,
             $executor ?? $this->createMock(ToolExecutor::class),
             $limiter ?? $this->nullLimiter(),
-            $this->tokenStorageWithUser(),
+            $tokenStorage ?? $this->tokenStorageWithUser(),
         );
     }
 
@@ -195,13 +176,8 @@ final class McpToolLoaderTest extends TestCase
 
     private function tokenStorageWithUser(): TokenStorage
     {
-        $user = new User();
-        $property = new ReflectionProperty($user, 'id');
-        $property->setValue($user, 1);
-        $user->setEmail('user@example.com')->setName('User');
-
         $storage = new TokenStorage();
-        $storage->setToken(new UsernamePasswordToken($user, 'main', []));
+        $storage->setToken(new UsernamePasswordToken($this->makeUser(1), 'main', []));
 
         return $storage;
     }

@@ -33,17 +33,12 @@ final class CreateContactTool implements Tool
 
     public function schema(): array
     {
-        return [
-            'type' => 'object',
-            'properties' => [
-                'personId' => ['type' => 'integer', 'minimum' => 1],
-                'date' => ['type' => 'string', 'description' => 'Date the contact happened (YYYY-MM-DD).'],
-                'description' => ['type' => 'string', 'description' => 'What happened.'],
-                'needsFollowUp' => ['type' => 'boolean', 'default' => false],
-            ],
-            'required' => ['personId', 'date'],
-            'additionalProperties' => false,
-        ];
+        return Schemas::object([
+            'personId' => ['type' => 'integer', 'minimum' => 1],
+            'date' => ['type' => 'string', 'description' => 'Date the contact happened (YYYY-MM-DD).'],
+            'description' => ['type' => 'string', 'description' => 'What happened.'],
+            'needsFollowUp' => ['type' => 'boolean', 'default' => false],
+        ], ['personId', 'date']);
     }
 
     public function __invoke(User $user, array $args): ToolResult

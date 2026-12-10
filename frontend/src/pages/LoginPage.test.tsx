@@ -24,6 +24,21 @@ function search(overrides: Partial<JobSearch>): JobSearch {
   };
 }
 
+function authValue(
+  overrides: Partial<ReturnType<typeof useAuth>> = {},
+): ReturnType<typeof useAuth> {
+  return {
+    login,
+    user: null,
+    needsSetup: null,
+    loading: false,
+    refresh: vi.fn(),
+    setup: vi.fn(),
+    logout: vi.fn(),
+    ...overrides,
+  };
+}
+
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/login']}>
@@ -36,6 +51,16 @@ function renderPage() {
   );
 }
 
+function submitLogin(email = 'alice@example.com', password = 'pw'): void {
+  fireEvent.change(screen.getByLabelText('Email address'), {
+    target: { value: email },
+  });
+  fireEvent.change(screen.getByLabelText('Password'), {
+    target: { value: password },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+}
+
 describe('LoginPage', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -43,26 +68,11 @@ describe('LoginPage', () => {
   });
 
   it('navigates to the active search after signing in', async () => {
-    vi.mocked(useAuth).mockReturnValue({
-      login,
-      user: null,
-      needsSetup: null,
-      loading: false,
-      refresh: vi.fn(),
-      setup: vi.fn(),
-      logout: vi.fn(),
-    } as ReturnType<typeof useAuth>);
+    vi.mocked(useAuth).mockReturnValue(authValue());
     const get = vi.spyOn(api, 'get').mockResolvedValueOnce([search({ id: 5 })]);
 
     renderPage();
-
-    fireEvent.change(screen.getByLabelText('Email address'), {
-      target: { value: 'alice@example.com' },
-    });
-    fireEvent.change(screen.getByLabelText('Password'), {
-      target: { value: 'pw' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    submitLogin();
 
     expect(await screen.findByText('job list')).toBeInTheDocument();
     expect(login).toHaveBeenCalledWith('alice@example.com', 'pw');
@@ -72,54 +82,28 @@ describe('LoginPage', () => {
   });
 
   it('falls back to the dashboard without an active search', async () => {
-    vi.mocked(useAuth).mockReturnValue({
-      login,
-      user: null,
-      needsSetup: null,
-      loading: false,
-      refresh: vi.fn(),
-      setup: vi.fn(),
-      logout: vi.fn(),
-    } as ReturnType<typeof useAuth>);
+    vi.mocked(useAuth).mockReturnValue(authValue());
     vi.spyOn(api, 'get').mockResolvedValueOnce([
       search({ id: 5, endDate: '2026-09-01' }),
     ]);
 
     renderPage();
-
-    fireEvent.change(screen.getByLabelText('Email address'), {
-      target: { value: 'alice@example.com' },
-    });
-    fireEvent.change(screen.getByLabelText('Password'), {
-      target: { value: 'pw' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    submitLogin();
 
     expect(await screen.findByText('dashboard')).toBeInTheDocument();
   });
 
   it('surfaces login failures', async () => {
-    vi.mocked(useAuth).mockReturnValue({
-      login: vi
-        .fn()
-        .mockRejectedValue(new ApiError(401, 'Invalid credentials.')),
-      user: null,
-      needsSetup: null,
-      loading: false,
-      refresh: vi.fn(),
-      setup: vi.fn(),
-      logout: vi.fn(),
-    } as ReturnType<typeof useAuth>);
+    vi.mocked(useAuth).mockReturnValue(
+      authValue({
+        login: vi
+          .fn()
+          .mockRejectedValue(new ApiError(401, 'Invalid credentials.')),
+      }),
+    );
 
     renderPage();
-
-    fireEvent.change(screen.getByLabelText('Email address'), {
-      target: { value: 'alice@example.com' },
-    });
-    fireEvent.change(screen.getByLabelText('Password'), {
-      target: { value: 'wrong' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    submitLogin('alice@example.com', 'wrong');
 
     await waitFor(() => {
       expect(screen.getByText('Invalid credentials.')).toBeInTheDocument();

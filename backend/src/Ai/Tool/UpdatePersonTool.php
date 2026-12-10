@@ -31,19 +31,14 @@ final class UpdatePersonTool implements Tool
 
     public function schema(): array
     {
-        return [
-            'type' => 'object',
-            'properties' => [
-                'personId' => ['type' => 'integer', 'minimum' => 1],
-                'name' => ['type' => 'string'],
-                'email' => ['type' => 'string'],
-                'linkedInUrl' => ['type' => 'string'],
-                'notes' => ['type' => 'string'],
-                'companyName' => ['type' => 'string', 'description' => 'New company name; use an empty string to clear it.'],
-            ],
-            'required' => ['personId'],
-            'additionalProperties' => false,
-        ];
+        return Schemas::object([
+            'personId' => ['type' => 'integer', 'minimum' => 1],
+            'name' => ['type' => 'string'],
+            'email' => ['type' => 'string'],
+            'linkedInUrl' => ['type' => 'string'],
+            'notes' => ['type' => 'string'],
+            'companyName' => ['type' => 'string', 'description' => 'New company name; use an empty string to clear it.'],
+        ], ['personId']);
     }
 
     public function __invoke(User $user, array $args): ToolResult

@@ -41,8 +41,8 @@ services:
             $models: '%env(csv:OPENROUTER_MODELS)%'
 
     # Explicit tool catalog: bridged to the MCP endpoint by
-    # App\Mcp\McpToolLoader.
-    App\Ai\Tool\ToolRegistry:
+    # App\Mcp\McpToolLoader. Adding a tool here exposes it over MCP.
+    App\Mcp\McpToolLoader:
         arguments:
             $tools:
                 - '@App\Ai\Tool\SearchPeopleTool'

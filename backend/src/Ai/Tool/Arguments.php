@@ -54,15 +54,12 @@ final class Arguments
      */
     public static function requiredInt(array $args, string $key): int
     {
-        $value = $args[$key] ?? null;
-        if (is_int($value)) {
-            return $value;
-        }
-        if (is_string($value) && ctype_digit($value)) {
-            return (int) $value;
+        $value = self::optionalInt($args, $key);
+        if (null === $value) {
+            throw new \InvalidArgumentException(sprintf('The "%s" argument must be an integer.', $key));
         }
 
-        throw new \InvalidArgumentException(sprintf('The "%s" argument must be an integer.', $key));
+        return $value;
     }
 
     /**
@@ -119,9 +116,6 @@ final class Arguments
         if (!array_key_exists($key, $args) || null === $args[$key] || '' === $args[$key]) {
             return null;
         }
-        if (!is_string($args[$key])) {
-            throw new \InvalidArgumentException(sprintf('The "%s" argument must be a date in YYYY-MM-DD format.', $key));
-        }
 
         $date = IsoDate::parse($args[$key]);
         if (null === $date) {
@@ -136,15 +130,7 @@ final class Arguments
      */
     public static function limit(array $args, int $default = 20): int
     {
-        $value = $args['limit'] ?? null;
-        if (null === $value) {
-            return $default;
-        }
-        if (!is_int($value) && !(is_string($value) && ctype_digit($value))) {
-            throw new \InvalidArgumentException('The "limit" argument must be an integer.');
-        }
-
-        $limit = (int) $value;
+        $limit = self::optionalInt($args, 'limit') ?? $default;
         if ($limit < 1 || $limit > 50) {
             throw new \InvalidArgumentException('The "limit" argument must be between 1 and 50.');
         }

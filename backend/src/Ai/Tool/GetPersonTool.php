@@ -27,15 +27,10 @@ final class GetPersonTool implements Tool
 
     public function schema(): array
     {
-        return [
-            'type' => 'object',
-            'properties' => [
-                'personId' => ['type' => 'integer', 'minimum' => 1],
-                'contactLimit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 20],
-            ],
-            'required' => ['personId'],
-            'additionalProperties' => false,
-        ];
+        return Schemas::object([
+            'personId' => ['type' => 'integer', 'minimum' => 1],
+            'contactLimit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 20],
+        ], ['personId']);
     }
 
     public function __invoke(User $user, array $args): ToolResult

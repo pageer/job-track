@@ -59,7 +59,7 @@ class JobService
         }
 
         if (array_key_exists('descriptionHtml', $data)) {
-            $job->setDescriptionHtml(self::nullableString($data['descriptionHtml']));
+            $job->setDescriptionHtml(Text::nullableString($data['descriptionHtml']));
         }
 
         if (array_key_exists('descriptionUrl', $data)) {
@@ -67,14 +67,5 @@ class JobService
         }
 
         return $job;
-    }
-
-    private static function nullableString(mixed $value): ?string
-    {
-        if (null === $value || '' === $value) {
-            return null;
-        }
-
-        return (string) $value;
     }
 }

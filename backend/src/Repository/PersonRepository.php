@@ -32,13 +32,7 @@ class PersonRepository extends ServiceEntityRepository
 
     public function findOneForUser(int $userId, int $id): ?Person
     {
-        return $this->createQueryBuilder('p')
-            ->where('p.id = :id')
-            ->andWhere('p.user = :userId')
-            ->setParameter('id', $id)
-            ->setParameter('userId', $userId)
-            ->getQuery()
-            ->getOneOrNullResult();
+        return $this->findOneBy(['user' => $userId, 'id' => $id]);
     }
 
     /**

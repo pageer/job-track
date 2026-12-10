@@ -15,10 +15,15 @@ final class IsoDate
 {
     /**
      * Returns the parsed date, or null when the value is not exactly a valid
-     * YYYY-MM-DD calendar date.
+     * YYYY-MM-DD calendar date. Mixed input is deliberately tolerated because
+     * request payloads and tool arguments are both untyped at this boundary.
      */
-    public static function parse(string $value): ?\DateTimeImmutable
+    public static function parse(mixed $value): ?\DateTimeImmutable
     {
+        if (null === $value || '' === $value || !is_string($value)) {
+            return null;
+        }
+
         $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
         if (false === $date) {
             return null;

@@ -32,13 +32,7 @@ class CompanyRepository extends ServiceEntityRepository
 
     public function findOneForUser(int $userId, int $id): ?Company
     {
-        return $this->createQueryBuilder('c')
-            ->where('c.id = :id')
-            ->andWhere('c.user = :userId')
-            ->setParameter('id', $id)
-            ->setParameter('userId', $userId)
-            ->getQuery()
-            ->getOneOrNullResult();
+        return $this->findOneBy(['user' => $userId, 'id' => $id]);
     }
 
     /**

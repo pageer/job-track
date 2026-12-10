@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import type { ReportSummary } from '../types';
 import { shortWeekLabel } from '../reports';
 import ReportsPage from './ReportsPage';
@@ -76,5 +76,25 @@ describe('ReportsPage', () => {
       await screen.findByText('No activities logged yet.'),
     ).toBeInTheDocument();
     expect(screen.getByText('No hours logged yet.')).toBeInTheDocument();
+  });
+
+  it('surfaces an API report load failure', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue(
+      new ApiError(503, 'Reports are offline.'),
+    );
+
+    render(<ReportsPage />);
+
+    expect(await screen.findByText('Reports are offline.')).toBeInTheDocument();
+  });
+
+  it('surfaces a generic report load failure', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue(new Error('down'));
+
+    render(<ReportsPage />);
+
+    expect(
+      await screen.findByText('Failed to load reports.'),
+    ).toBeInTheDocument();
   });
 });

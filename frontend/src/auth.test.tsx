@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, renderHook, screen, waitFor } from '@testing-library/react';
-import { fireEvent } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { api, getCsrfToken, setCsrfToken } from './api';
 import { AuthProvider, useAuth, useCsrfToken } from './auth';
 import type { User } from './types';
@@ -13,41 +13,22 @@ const user: User = {
   createdAt: '2026-01-01T00:00:00Z',
 };
 
-function Consumer() {
-  const auth = useAuth();
-  return (
-    <div>
-      <span data-testid="loading">{String(auth.loading)}</span>
-      <span data-testid="user">{auth.user?.email ?? 'none'}</span>
-      <span data-testid="needsSetup">{String(auth.needsSetup)}</span>
-      <button
-        type="button"
-        onClick={() => void auth.login('alice@example.com', 'pw')}
-      >
-        login
-      </button>
-      <button
-        type="button"
-        onClick={() => void auth.setup('Alice', 'alice@example.com', 'pw')}
-      >
-        setup
-      </button>
-      <button type="button" onClick={() => void auth.logout()}>
-        logout
-      </button>
-      <button type="button" onClick={() => void auth.refresh()}>
-        refresh
-      </button>
-    </div>
-  );
+function renderAuth() {
+  return renderHook(() => useAuth(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <AuthProvider>{children}</AuthProvider>
+    ),
+  });
 }
 
-function renderProvider() {
-  return render(
-    <AuthProvider>
-      <Consumer />
-    </AuthProvider>,
-  );
+async function waitForReady() {
+  const { result } = renderAuth();
+
+  await waitFor(() => {
+    expect(result.current.loading).toBe(false);
+  });
+
+  return result;
 }
 
 describe('AuthProvider', () => {
@@ -62,13 +43,13 @@ describe('AuthProvider', () => {
       .mockResolvedValueOnce({ needsSetup: false, csrfToken: 'csrf-setup' })
       .mockResolvedValueOnce({ user, csrfToken: 'csrf-me' });
 
-    renderProvider();
+    const { result } = renderAuth();
 
     await waitFor(() => {
-      expect(screen.getByTestId('user')).toHaveTextContent('alice@example.com');
+      expect(result.current.user?.email).toBe('alice@example.com');
     });
-    expect(screen.getByTestId('loading')).toHaveTextContent('false');
-    expect(screen.getByTestId('needsSetup')).toHaveTextContent('false');
+    expect(result.current.loading).toBe(false);
+    expect(result.current.needsSetup).toBe(false);
     expect(get).toHaveBeenCalledWith('/api/setup/status');
     expect(get).toHaveBeenCalledWith('/api/auth/me');
     expect(getCsrfToken()).toBe('csrf-me');
@@ -79,12 +60,25 @@ describe('AuthProvider', () => {
       .mockResolvedValueOnce({ needsSetup: false, csrfToken: 'csrf-setup' })
       .mockRejectedValueOnce(new Error('no session'));
 
-    renderProvider();
+    const { result } = renderAuth();
 
     await waitFor(() => {
-      expect(screen.getByTestId('loading')).toHaveTextContent('false');
+      expect(result.current.loading).toBe(false);
     });
-    expect(screen.getByTestId('user')).toHaveTextContent('none');
+    expect(result.current.user).toBeNull();
+  });
+
+  it('loads a user even when responses omit CSRF tokens', async () => {
+    vi.spyOn(api, 'get')
+      .mockResolvedValueOnce({ needsSetup: false })
+      .mockResolvedValueOnce({ user });
+
+    const { result } = renderAuth();
+
+    await waitFor(() => {
+      expect(result.current.user?.email).toBe('alice@example.com');
+    });
+    expect(getCsrfToken()).toBeNull();
   });
 
   it('survives a failed setup-status check', async () => {
@@ -92,12 +86,12 @@ describe('AuthProvider', () => {
       .mockRejectedValueOnce(new Error('down'))
       .mockResolvedValueOnce({ user, csrfToken: 'csrf-me' });
 
-    renderProvider();
+    const { result } = renderAuth();
 
     await waitFor(() => {
-      expect(screen.getByTestId('user')).toHaveTextContent('alice@example.com');
+      expect(result.current.user?.email).toBe('alice@example.com');
     });
-    expect(screen.getByTestId('needsSetup')).toHaveTextContent('null');
+    expect(result.current.needsSetup).toBeNull();
   });
 
   it('login stores the user and CSRF token', async () => {
@@ -109,21 +103,17 @@ describe('AuthProvider', () => {
       .spyOn(api, 'post')
       .mockResolvedValueOnce({ user, csrfToken: 'csrf-login' });
 
-    renderProvider();
-    await waitFor(() => {
-      expect(screen.getByTestId('loading')).toHaveTextContent('false');
+    const result = await waitForReady();
+    await act(async () => {
+      await result.current.login('alice@example.com', 'pw');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'login' }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('user')).toHaveTextContent('alice@example.com');
-    });
+    expect(result.current.user?.email).toBe('alice@example.com');
     expect(post).toHaveBeenCalledWith('/api/auth/login', {
       email: 'alice@example.com',
       password: 'pw',
     });
-    expect(screen.getByTestId('needsSetup')).toHaveTextContent('false');
+    expect(result.current.needsSetup).toBe(false);
     expect(getCsrfToken()).toBe('csrf-login');
   });
 
@@ -137,16 +127,12 @@ describe('AuthProvider', () => {
       .mockResolvedValueOnce({ user })
       .mockResolvedValueOnce({ user, csrfToken: 'csrf-login' });
 
-    renderProvider();
-    await waitFor(() => {
-      expect(screen.getByTestId('loading')).toHaveTextContent('false');
+    const result = await waitForReady();
+    await act(async () => {
+      await result.current.setup('Alice', 'alice@example.com', 'pw');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'setup' }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('user')).toHaveTextContent('alice@example.com');
-    });
+    expect(result.current.user?.email).toBe('alice@example.com');
     expect(post).toHaveBeenCalledWith('/api/setup', {
       name: 'Alice',
       email: 'alice@example.com',
@@ -166,23 +152,21 @@ describe('AuthProvider', () => {
     vi.spyOn(api, 'post').mockRejectedValueOnce(new Error('down'));
     setCsrfToken('stale');
 
-    renderProvider();
-    await waitFor(() => {
-      expect(screen.getByTestId('user')).toHaveTextContent('alice@example.com');
+    const result = await waitForReady();
+    await act(async () => {
+      await result.current.logout();
     });
-
-    fireEvent.click(screen.getByRole('button', { name: 'logout' }));
 
     await waitFor(() => {
       expect(get.mock.calls.length).toBeGreaterThanOrEqual(3);
     });
-    expect(screen.getByTestId('user')).toHaveTextContent('none');
+    expect(result.current.user).toBeNull();
     expect(getCsrfToken()).toBeNull();
   });
 
   it('useCsrfToken returns the current module token', () => {
     setCsrfToken('abc');
-    expect(useCsrfToken()).toBe('abc');
+    expect(renderHook(() => useCsrfToken()).result.current).toBe('abc');
   });
 
   it('useAuth throws outside an AuthProvider', () => {

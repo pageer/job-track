@@ -135,6 +135,13 @@ describe('toPersonPayload', () => {
     });
   });
 
+  it('sends a trimmed LinkedIn URL when supplied', () => {
+    const payload = toPersonPayload(
+      form({ linkedInUrl: ' https://linkedin.com/in/jane ' }),
+    );
+    expect(payload.linkedInUrl).toBe('https://linkedin.com/in/jane');
+  });
+
   it('sends an existing company by id when selected', () => {
     const payload = toPersonPayload(form({ companyId: '7' }));
     expect(payload.companyId).toBe(7);

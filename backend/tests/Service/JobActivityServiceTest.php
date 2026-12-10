@@ -4,24 +4,23 @@ declare(strict_types=1);
 
 namespace App\Tests\Service;
 
-use App\Entity\JobActivity;
 use App\Entity\User;
 use App\Exception\DomainValidationException;
 use App\Service\JobActivityService;
+use App\Tests\EntityFactoryTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 
 final class JobActivityServiceTest extends TestCase
 {
+    use EntityFactoryTrait;
+
     private User $user;
 
     protected function setUp(): void
     {
-        $this->user = new User();
-        $this->setId($this->user, 1);
-        $this->user->setEmail('user@example.com')->setName('User');
+        $this->user = $this->makeUser(1);
     }
 
     public function testCreatePersistsAValidActivity(): void
@@ -105,7 +104,7 @@ final class JobActivityServiceTest extends TestCase
 
     public function testUpdateModifiesSuppliedFields(): void
     {
-        $activity = $this->createActivity(3);
+        $activity = $this->makeActivity(3, 'Old', '2026-09-20', hoursSpent: 1.0);
 
         $service = new JobActivityService($this->createMock(EntityManagerInterface::class));
 
@@ -128,7 +127,7 @@ final class JobActivityServiceTest extends TestCase
         $this->expectExceptionMessage('A description is required.');
 
         (new JobActivityService($this->createMock(EntityManagerInterface::class)))
-            ->update($this->createActivity(3), ['description' => '  ']);
+            ->update($this->makeActivity(3, 'Old', '2026-09-20', hoursSpent: 1.0), ['description' => '  ']);
     }
 
     public function testUpdateRejectsAnInvalidDate(): void
@@ -137,7 +136,7 @@ final class JobActivityServiceTest extends TestCase
         $this->expectExceptionMessage('The date must be a valid date (YYYY-MM-DD).');
 
         (new JobActivityService($this->createMock(EntityManagerInterface::class)))
-            ->update($this->createActivity(3), ['date' => 'nope']);
+            ->update($this->makeActivity(3, 'Old', '2026-09-20', hoursSpent: 1.0), ['date' => 'nope']);
     }
 
     public function testUpdateRejectsInvalidHours(): void
@@ -146,24 +145,6 @@ final class JobActivityServiceTest extends TestCase
         $this->expectExceptionMessage('Hours spent must be a number greater than 0 and at most 24.');
 
         (new JobActivityService($this->createMock(EntityManagerInterface::class)))
-            ->update($this->createActivity(3), ['hoursSpent' => -1]);
-    }
-
-    private function createActivity(int $id): JobActivity
-    {
-        $activity = new JobActivity();
-        $this->setId($activity, $id);
-        $activity->setUser($this->user);
-        $activity->setDescription('Old');
-        $activity->setDate(new \DateTimeImmutable('2026-09-20'));
-        $activity->setHoursSpent(1.0);
-
-        return $activity;
-    }
-
-    private function setId(object $entity, int $id): void
-    {
-        $property = new ReflectionProperty($entity, 'id');
-        $property->setValue($entity, $id);
+            ->update($this->makeActivity(3, 'Old', '2026-09-20', hoursSpent: 1.0), ['hoursSpent' => -1]);
     }
 }

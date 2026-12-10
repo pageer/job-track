@@ -50,6 +50,7 @@ function mockGet(tokens: ApiTokenInfo[] = [token]) {
 describe('ProfilePage', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('loads, edits, and saves OneDrive folders', async () => {
@@ -96,12 +97,102 @@ describe('ProfilePage', () => {
       screen.getByText('That folder is already configured.'),
     ).toBeInTheDocument();
   });
+
+  it('requires a non-empty folder name', async () => {
+    mockGet();
+
+    render(<ProfilePage />);
+
+    const input = await screen.findByLabelText('Add a folder');
+    fireEvent.change(input, { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(screen.getByText('Enter a folder name.')).toBeInTheDocument();
+  });
+
+  it('rejects overly long folder names before saving', async () => {
+    mockGet();
+
+    render(<ProfilePage />);
+
+    const input = await screen.findByLabelText('Add a folder');
+    fireEvent.change(input, { target: { value: 'x'.repeat(256) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(
+      screen.getByText('Folder paths must be 255 characters or fewer.'),
+    ).toBeInTheDocument();
+  });
+
+  it('surfaces an API load failure for OneDrive status', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+      if (path === '/api/tokens') {
+        return { tokens: [] };
+      }
+      throw new ApiError(503, 'OneDrive is offline.');
+    });
+
+    render(<ProfilePage />);
+
+    expect(await screen.findByText('OneDrive is offline.')).toBeInTheDocument();
+  });
+
+  it('surfaces a generic load failure for OneDrive status', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+      if (path === '/api/tokens') {
+        return { tokens: [] };
+      }
+      throw new Error('down');
+    });
+
+    render(<ProfilePage />);
+
+    expect(
+      await screen.findByText('Failed to load your profile settings.'),
+    ).toBeInTheDocument();
+  });
+
+  it('surfaces an API save failure for OneDrive folders', async () => {
+    mockGet();
+    vi.spyOn(api, 'put').mockRejectedValue(
+      new ApiError(503, 'OneDrive is offline.'),
+    );
+
+    render(<ProfilePage />);
+
+    await screen.findByText('Resumes');
+    fireEvent.click(screen.getByRole('button', { name: 'Save folders' }));
+
+    expect(await screen.findByText('OneDrive is offline.')).toBeInTheDocument();
+  });
+
+  it('surfaces a generic save failure for OneDrive folders', async () => {
+    mockGet();
+    vi.spyOn(api, 'put').mockRejectedValue(new Error('down'));
+
+    render(<ProfilePage />);
+
+    await screen.findByText('Resumes');
+    fireEvent.click(screen.getByRole('button', { name: 'Save folders' }));
+
+    expect(
+      await screen.findByText('Failed to save your OneDrive folders.'),
+    ).toBeInTheDocument();
+  });
 });
 
 describe('ProfilePage API tokens', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
+
+  function stubClipboard(writeText: (text: string) => Promise<void>): void {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText },
+    });
+  }
 
   it('lists tokens with prefix, expiry and last-used labels', async () => {
     mockGet();
@@ -183,6 +274,107 @@ describe('ProfilePage API tokens', () => {
     ).toBeInTheDocument();
   });
 
+  it('rejects overly long token labels', async () => {
+    mockGet();
+
+    render(<ProfilePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New token' }));
+    fireEvent.change(screen.getByLabelText('Token label'), {
+      target: { value: 'x'.repeat(65) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+
+    expect(
+      screen.getByText('Labels must be 64 characters or fewer.'),
+    ).toBeInTheDocument();
+  });
+
+  it('copies a newly created token to the clipboard', async () => {
+    mockGet();
+    vi.spyOn(api, 'post').mockResolvedValue({
+      token: { ...token, id: 9, label: 'Desktop', prefix: 'jtk_Xy7zKwM' },
+      plaintext: 'jtk_new-secret-plaintext',
+      notice:
+        'Copy this token now. It is shown only once and cannot be recovered.',
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    stubClipboard(writeText);
+
+    render(<ProfilePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New token' }));
+    fireEvent.change(screen.getByLabelText('Token label'), {
+      target: { value: 'Desktop' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy' }));
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('jtk_new-secret-plaintext');
+      expect(
+        screen.getByRole('button', { name: 'Copied!' }),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('keeps the copy prompt when clipboard access fails', async () => {
+    mockGet();
+    vi.spyOn(api, 'post').mockResolvedValue({
+      token: { ...token, id: 9, label: 'Desktop', prefix: 'jtk_Xy7zKwM' },
+      plaintext: 'jtk_new-secret-plaintext',
+      notice:
+        'Copy this token now. It is shown only once and cannot be recovered.',
+    });
+    stubClipboard(vi.fn().mockRejectedValue(new Error('clipboard blocked')));
+
+    render(<ProfilePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New token' }));
+    fireEvent.change(screen.getByLabelText('Token label'), {
+      target: { value: 'Desktop' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy' }));
+
+    expect(
+      screen.queryByRole('button', { name: 'Copied!' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('surfaces a generic token creation failure', async () => {
+    mockGet();
+    vi.spyOn(api, 'post').mockRejectedValue(new Error('down'));
+
+    render(<ProfilePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New token' }));
+    fireEvent.change(screen.getByLabelText('Token label'), {
+      target: { value: 'Desktop' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+
+    expect(
+      await screen.findByText('Failed to create the token.'),
+    ).toBeInTheDocument();
+  });
+
+  it('surfaces a generic regeneration failure', async () => {
+    mockGet();
+    vi.spyOn(window, 'confirm').mockImplementation(() => true);
+    vi.spyOn(api, 'post').mockRejectedValue(new Error('down'));
+
+    render(<ProfilePage />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Regenerate Work laptop' }),
+    );
+
+    expect(
+      await screen.findByText('Failed to regenerate the token.'),
+    ).toBeInTheDocument();
+  });
+
   it('regenerates a token and shows the new plaintext once', async () => {
     mockGet();
     const confirm = vi.spyOn(window, 'confirm').mockImplementation(() => true);
@@ -240,6 +432,22 @@ describe('ProfilePage API tokens', () => {
     );
 
     expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a generic token deletion failure', async () => {
+    mockGet();
+    vi.spyOn(window, 'confirm').mockImplementation(() => true);
+    vi.spyOn(api, 'delete').mockRejectedValue(new Error('down'));
+
+    render(<ProfilePage />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Delete Work laptop' }),
+    );
+
+    expect(
+      await screen.findByText('Failed to delete the token.'),
+    ).toBeInTheDocument();
   });
 
   it('flags an expired token', async () => {

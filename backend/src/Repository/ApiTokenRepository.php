@@ -24,11 +24,7 @@ class ApiTokenRepository extends ServiceEntityRepository
      */
     public function findByHash(string $tokenHash): ?ApiToken
     {
-        return $this->createQueryBuilder('t')
-            ->where('t.tokenHash = :tokenHash')
-            ->setParameter('tokenHash', $tokenHash)
-            ->getQuery()
-            ->getOneOrNullResult();
+        return $this->findOneBy(['tokenHash' => $tokenHash]);
     }
 
     /**
@@ -36,23 +32,14 @@ class ApiTokenRepository extends ServiceEntityRepository
      */
     public function findForUser(User $user): array
     {
-        return $this->createQueryBuilder('t')
-            ->where('t.user = :user')
-            ->setParameter('user', $user)
-            ->orderBy('t.createdAt', 'DESC')
-            ->addOrderBy('t.id', 'DESC')
-            ->getQuery()
-            ->getResult();
+        return $this->findBy(
+            ['user' => $user],
+            ['createdAt' => 'DESC', 'id' => 'DESC'],
+        );
     }
 
     public function findOneForUser(User $user, int $id): ?ApiToken
     {
-        return $this->createQueryBuilder('t')
-            ->where('t.user = :user')
-            ->andWhere('t.id = :id')
-            ->setParameter('user', $user)
-            ->setParameter('id', $id)
-            ->getQuery()
-            ->getOneOrNullResult();
+        return $this->findOneBy(['user' => $user, 'id' => $id]);
     }
 }

@@ -8,36 +8,32 @@ use App\Command\TokenCreateCommand;
 use App\Command\TokenDeleteCommand;
 use App\Command\TokenListCommand;
 use App\Command\TokenRegenerateCommand;
-use App\Entity\ApiToken;
 use App\Entity\User;
 use App\Exception\DomainValidationException;
 use App\Repository\ApiTokenRepository;
 use App\Repository\UserRepository;
 use App\Service\ApiTokenService;
 use App\Service\ApiTokenWithSecret;
+use App\Tests\EntityFactoryTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class TokenCommandsTest extends TestCase
 {
+    use EntityFactoryTrait;
+
     private User $user;
 
     protected function setUp(): void
     {
-        $this->user = new User();
-        $property = new ReflectionProperty($this->user, 'id');
-        $property->setValue($this->user, 1);
-        $this->user->setEmail('admin@example.com')->setName('Admin');
+        $this->user = $this->makeUser(1, 'admin@example.com', 'Admin');
     }
 
     public function testCreatePrintsThePlaintextOnce(): void
     {
-        $created = new ApiToken();
-        $this->setId($created, 5);
-        $created->setUser($this->user)->setLabel('work laptop');
+        $created = $this->makeApiToken(5, $this->user, 'work laptop');
 
         $service = $this->createMock(ApiTokenService::class);
         $service->expects($this->once())
@@ -89,11 +85,8 @@ final class TokenCommandsTest extends TestCase
 
     public function testListShowsPrefixesOnly(): void
     {
-        $token = new ApiToken();
-        $this->setId($token, 7);
-        $token->setUser($this->user)
-            ->setLabel('laptop')
-            ->setTokenHash(str_repeat('a', 64))
+        $token = $this->makeApiToken(7, $this->user, 'laptop');
+        $token->setTokenHash(str_repeat('a', 64))
             ->setTokenPrefix('jtk_Ab3dEfG')
             ->setExpiresAt(new \DateTimeImmutable('2030-01-01 23:59:59'));
 
@@ -127,11 +120,23 @@ final class TokenCommandsTest extends TestCase
         $this->assertStringContainsString('no API tokens', $tester->getDisplay());
     }
 
+    public function testListRejectsAnUnknownEmail(): void
+    {
+        $repository = $this->createMock(ApiTokenRepository::class);
+        $repository->expects($this->never())->method('findForUser');
+
+        $userRepository = $this->createMock(UserRepository::class);
+        $userRepository->method('findOneBy')->willReturn(null);
+
+        $tester = new CommandTester(new TokenListCommand($repository, $userRepository));
+
+        $this->assertSame(Command::FAILURE, $tester->execute(['email' => 'nobody@example.com']));
+        $this->assertStringContainsString('No user with the email', $tester->getDisplay());
+    }
+
     public function testRegenerateReplacesTheSecret(): void
     {
-        $token = new ApiToken();
-        $this->setId($token, 7);
-        $token->setUser($this->user)->setLabel('laptop');
+        $token = $this->makeApiToken(7, $this->user, 'laptop');
 
         $repository = $this->createMock(ApiTokenRepository::class);
         $repository->method('find')->with(7)->willReturn($token);
@@ -160,11 +165,20 @@ final class TokenCommandsTest extends TestCase
         $this->assertSame(Command::FAILURE, $tester->execute(['tokenId' => '7']));
     }
 
+    public function testRegenerateRejectsAnInvalidExpiry(): void
+    {
+        $repository = $this->createMock(ApiTokenRepository::class);
+        $repository->method('find')->willReturn($this->makeApiToken(7, $this->user));
+
+        $tester = new CommandTester(new TokenRegenerateCommand($this->createMock(ApiTokenService::class), $repository));
+
+        $this->assertSame(Command::FAILURE, $tester->execute(['tokenId' => '7', '--expires' => 'not-a-date']));
+        $this->assertStringContainsString('The expiry must be a date', $tester->getDisplay());
+    }
+
     public function testDeleteRequiresConfirmationAndRemovesTheToken(): void
     {
-        $token = new ApiToken();
-        $this->setId($token, 7);
-        $token->setUser($this->user)->setLabel('laptop');
+        $token = $this->makeApiToken(7, $this->user, 'laptop');
 
         $repository = $this->createMock(ApiTokenRepository::class);
         $repository->method('find')->with(7)->willReturn($token);
@@ -184,9 +198,7 @@ final class TokenCommandsTest extends TestCase
 
     public function testDeleteAbortsWhenTheUserSaysNo(): void
     {
-        $token = new ApiToken();
-        $this->setId($token, 7);
-        $token->setUser($this->user)->setLabel('laptop');
+        $token = $this->makeApiToken(7, $this->user, 'laptop');
 
         $repository = $this->createMock(ApiTokenRepository::class);
         $repository->method('find')->with(7)->willReturn($token);
@@ -224,11 +236,5 @@ final class TokenCommandsTest extends TestCase
             $service ?? $this->createMock(ApiTokenService::class),
             $userRepository,
         );
-    }
-
-    private function setId(object $entity, int $id): void
-    {
-        $property = new ReflectionProperty($entity, 'id');
-        $property->setValue($entity, $id);
     }
 }

@@ -31,16 +31,11 @@ final class UpdateJobNoteTool implements Tool
 
     public function schema(): array
     {
-        return [
-            'type' => 'object',
-            'properties' => [
-                'jobId' => ['type' => 'integer', 'minimum' => 1],
-                'noteId' => ['type' => 'integer', 'minimum' => 1],
-                'content' => ['type' => 'string', 'description' => 'The new note text.'],
-            ],
-            'required' => ['jobId', 'noteId', 'content'],
-            'additionalProperties' => false,
-        ];
+        return Schemas::object([
+            'jobId' => ['type' => 'integer', 'minimum' => 1],
+            'noteId' => ['type' => 'integer', 'minimum' => 1],
+            'content' => ['type' => 'string', 'description' => 'The new note text.'],
+        ], ['jobId', 'noteId', 'content']);
     }
 
     public function __invoke(User $user, array $args): ToolResult

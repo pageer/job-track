@@ -100,10 +100,6 @@ class ApiTokenService
             return null;
         }
 
-        if (!is_string($value)) {
-            throw new DomainValidationException('The expiry must be a date (YYYY-MM-DD) in the future.');
-        }
-
         $date = IsoDate::parse($value);
         if (null === $date) {
             throw new DomainValidationException('The expiry must be a date (YYYY-MM-DD) in the future.');

@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests\Security;
 
-use App\Entity\ApiToken;
 use App\Entity\User;
 use App\Security\ApiTokenAuthenticator;
 use App\Security\McpAuthLimiter;
 use App\Security\McpAuthLockedException;
 use App\Service\ApiTokenService;
+use App\Tests\EntityFactoryTrait;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
@@ -23,6 +23,8 @@ use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPasspor
 
 final class ApiTokenAuthenticatorTest extends TestCase
 {
+    use EntityFactoryTrait;
+
     public function testSupportsOnlyTheMcpPath(): void
     {
         $authenticator = $this->authenticator();
@@ -69,8 +71,8 @@ final class ApiTokenAuthenticatorTest extends TestCase
 
     public function testAuthenticateAcceptsAValidToken(): void
     {
-        $user = $this->user(1);
-        $apiToken = $this->apiToken($user);
+        $user = $this->makeUser(1);
+        $apiToken = $this->makeApiToken(user: $user);
 
         $tokenService = $this->createMock(ApiTokenService::class);
         $tokenService->method('verify')->willReturn($apiToken);
@@ -130,6 +132,25 @@ final class ApiTokenAuthenticatorTest extends TestCase
         $this->assertSame('120', $response->headers->get('Retry-After'));
     }
 
+    public function testAuthenticationSuccessLetsTheMcpControllerBuildTheResponse(): void
+    {
+        $this->assertNull(
+            $this->authenticator()->onAuthenticationSuccess(
+                Request::create('/mcp'),
+                $this->createMock(TokenInterface::class),
+                'mcp',
+            ),
+        );
+    }
+
+    public function testStartAnswersTheSame401ShapeWhenAuthenticationIsRequired(): void
+    {
+        $response = $this->authenticator()->start(Request::create('/mcp'));
+
+        $this->assertSame(Response::HTTP_UNAUTHORIZED, $response->getStatusCode());
+        $this->assertSame(['error' => 'Authentication required.'], json_decode((string) $response->getContent(), true));
+    }
+
     private function authenticator(): ApiTokenAuthenticator
     {
         return new ApiTokenAuthenticator(
@@ -144,26 +165,5 @@ final class ApiTokenAuthenticatorTest extends TestCase
         $request->headers->set('Authorization', $authorization);
 
         return $request;
-    }
-
-    private function user(int $id): User
-    {
-        $user = new User();
-        $property = new ReflectionProperty($user, 'id');
-        $property->setValue($user, $id);
-        $user->setEmail('user@example.com')->setName('User');
-
-        return $user;
-    }
-
-    private function apiToken(User $user): ApiToken
-    {
-        $token = new ApiToken();
-        $token->setUser($user)
-            ->setLabel('laptop')
-            ->setTokenHash(str_repeat('a', 64))
-            ->setTokenPrefix('jtk_abcdef');
-
-        return $token;
     }
 }

@@ -10,10 +10,6 @@ use App\Ai\Tool\CreatePersonTool;
 use App\Ai\Tool\UpdateContactTool;
 use App\Ai\Tool\UpdateJobActivityTool;
 use App\Ai\Tool\UpdatePersonTool;
-use App\Entity\Company;
-use App\Entity\Contact;
-use App\Entity\JobActivity;
-use App\Entity\Person;
 use App\Entity\User;
 use App\Enum\AiActionOperation;
 use App\Repository\CompanyRepository;
@@ -23,25 +19,25 @@ use App\Repository\PersonRepository;
 use App\Service\ContactService;
 use App\Service\JobActivityService;
 use App\Service\PersonService;
+use App\Tests\EntityFactoryTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 
 final class WriteToolsTest extends TestCase
 {
+    use EntityFactoryTrait;
+
     private User $user;
 
     protected function setUp(): void
     {
-        $this->user = new User();
-        $this->setId($this->user, 1);
-        $this->user->setEmail('user@example.com')->setName('User');
+        $this->user = $this->makeUser(1);
     }
 
     public function testCreatePersonCreatesAndAudits(): void
     {
-        $company = $this->company(3, 'Acme Inc');
-        $person = $this->person(5, 'Jane Doe', $company);
+        $company = $this->makeCompany(3, 'Acme Inc');
+        $person = $this->makePerson(5, 'Jane Doe', $company);
 
         $personService = $this->createMock(PersonService::class);
         $personService->expects($this->once())->method('create')->willReturn($person);
@@ -71,8 +67,8 @@ final class WriteToolsTest extends TestCase
 
     public function testCreatePersonReturnsAnExistingDuplicateWithoutWriting(): void
     {
-        $company = $this->company(3, 'Acme Inc');
-        $existing = $this->person(5, 'Jane Doe', $company);
+        $company = $this->makeCompany(3, 'Acme Inc');
+        $existing = $this->makePerson(5, 'Jane Doe', $company);
 
         $personService = $this->createMock(PersonService::class);
         $personService->expects($this->never())->method('create');
@@ -96,7 +92,7 @@ final class WriteToolsTest extends TestCase
 
     public function testUpdatePersonAuditsChangedFields(): void
     {
-        $person = $this->person(5, 'Jane Doe', $this->company(3, 'Acme Inc'));
+        $person = $this->makePerson(5, 'Jane Doe', $this->makeCompany(3, 'Acme Inc'));
 
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('findOneForUser')->with(1, 5)->willReturn($person);
@@ -120,7 +116,7 @@ final class WriteToolsTest extends TestCase
     public function testUpdatePersonRequiresAtLeastOneField(): void
     {
         $personRepository = $this->createMock(PersonRepository::class);
-        $personRepository->method('findOneForUser')->willReturn($this->person(5, 'Jane Doe'));
+        $personRepository->method('findOneForUser')->willReturn($this->makePerson(5, 'Jane Doe'));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('At least one field must be supplied.');
@@ -134,8 +130,8 @@ final class WriteToolsTest extends TestCase
 
     public function testCreateContactCreatesAndAudits(): void
     {
-        $person = $this->person(5, 'Jane Doe');
-        $contact = $this->contact(9, $person, '2026-11-06');
+        $person = $this->makePerson(5, 'Jane Doe');
+        $contact = $this->makeContact(9, $person, '2026-11-06');
 
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('findOneForUser')->with(1, 5)->willReturn($person);
@@ -163,8 +159,8 @@ final class WriteToolsTest extends TestCase
 
     public function testCreateContactReturnsAnExistingDuplicateWithoutWriting(): void
     {
-        $person = $this->person(5, 'Jane Doe');
-        $existing = $this->contact(9, $person, '2026-11-06');
+        $person = $this->makePerson(5, 'Jane Doe');
+        $existing = $this->makeContact(9, $person, '2026-11-06');
 
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('findOneForUser')->willReturn($person);
@@ -187,8 +183,8 @@ final class WriteToolsTest extends TestCase
 
     public function testUpdateContactAuditsChangedFields(): void
     {
-        $person = $this->person(5, 'Jane Doe');
-        $contact = $this->contact(9, $person, '2026-11-06');
+        $person = $this->makePerson(5, 'Jane Doe');
+        $contact = $this->makeContact(9, $person, '2026-11-06');
 
         $personRepository = $this->createMock(PersonRepository::class);
         $personRepository->method('findOneForUser')->willReturn($person);
@@ -214,7 +210,7 @@ final class WriteToolsTest extends TestCase
     public function testUpdateContactThrowsWhenTheContactIsMissing(): void
     {
         $personRepository = $this->createMock(PersonRepository::class);
-        $personRepository->method('findOneForUser')->willReturn($this->person(5, 'Jane Doe'));
+        $personRepository->method('findOneForUser')->willReturn($this->makePerson(5, 'Jane Doe'));
 
         $contactRepository = $this->createMock(ContactRepository::class);
         $contactRepository->method('findOneForPerson')->willReturn(null);
@@ -232,7 +228,7 @@ final class WriteToolsTest extends TestCase
 
     public function testCreateJobActivityCreatesAndAudits(): void
     {
-        $activity = $this->activity(3, 'Networking', '2026-11-06');
+        $activity = $this->makeActivity(3, 'Networking', '2026-11-06');
 
         $jobActivityService = $this->createMock(JobActivityService::class);
         $jobActivityService->expects($this->once())->method('create')->willReturn($activity);
@@ -250,7 +246,7 @@ final class WriteToolsTest extends TestCase
 
     public function testUpdateJobActivityAuditsChangedFields(): void
     {
-        $activity = $this->activity(3, 'Old', '2026-11-06');
+        $activity = $this->makeActivity(3, 'Old', '2026-11-06');
 
         $repository = $this->createMock(JobActivityRepository::class);
         $repository->method('findOneForUser')->with(1, 3)->willReturn($activity);
@@ -283,47 +279,5 @@ final class WriteToolsTest extends TestCase
             $repository,
             $this->createMock(EntityManagerInterface::class),
         ))($this->user, ['activityId' => 3, 'description' => 'New']);
-    }
-
-    private function company(int $id, string $name): Company
-    {
-        $company = new Company();
-        $this->setId($company, $id);
-        $company->setUser($this->user)->setName($name);
-
-        return $company;
-    }
-
-    private function person(int $id, string $name, ?Company $company = null): Person
-    {
-        $person = new Person();
-        $this->setId($person, $id);
-        $person->setUser($this->user)->setName($name)->setCompany($company);
-
-        return $person;
-    }
-
-    private function contact(int $id, Person $person, string $date): Contact
-    {
-        $contact = new Contact();
-        $this->setId($contact, $id);
-        $contact->setPerson($person)->setDate(new \DateTimeImmutable($date));
-
-        return $contact;
-    }
-
-    private function activity(int $id, string $description, string $date): JobActivity
-    {
-        $activity = new JobActivity();
-        $this->setId($activity, $id);
-        $activity->setUser($this->user)->setDescription($description)->setDate(new \DateTimeImmutable($date))->setHoursSpent(1.5);
-
-        return $activity;
-    }
-
-    private function setId(object $entity, int $id): void
-    {
-        $property = new ReflectionProperty($entity, 'id');
-        $property->setValue($entity, $id);
     }
 }

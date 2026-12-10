@@ -1,64 +1,58 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { api } from './api';
 import type { User } from './types';
+import App from './App';
 
 vi.mock('./jobSearches', () => ({
   JobSearchesProvider: ({ children }: { children: ReactNode }) => (
     <>{children}</>
   ),
+  useJobSearches: () => ({ searches: [], refresh: vi.fn() }),
+  activeJobSearch: () => null,
+  jobsNavTarget: () => ({ to: '/searches', label: 'Job Searches', end: true }),
 }));
 
-vi.mock('./components/Layout', () => ({
-  default: ({ children }: { children: ReactNode }) => (
-    <div>app-shell{children}</div>
-  ),
+const authState = vi.hoisted(() => ({
+  user: null as User | null,
+  needsSetup: null as boolean | null,
+  loading: true,
 }));
 
-function authMock(overrides: {
-  user?: User | null;
-  needsSetup?: boolean | null;
-  loading?: boolean;
-}) {
-  return {
-    user: overrides.user ?? null,
-    needsSetup: overrides.needsSetup ?? null,
-    loading: overrides.loading ?? false,
+vi.mock('./auth', () => ({
+  AuthProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
+  useAuth: () => ({
+    user: authState.user,
+    needsSetup: authState.needsSetup,
+    loading: authState.loading,
     refresh: vi.fn(),
     login: vi.fn(),
     setup: vi.fn(),
     logout: vi.fn(),
-  };
-}
+  }),
+}));
 
-function mockAuth(overrides: Parameters<typeof authMock>[0]) {
-  const auth = authMock(overrides);
-  vi.doMock('./auth', () => ({
-    AuthProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
-    useAuth: () => auth,
-  }));
-}
-
-async function renderApp() {
-  const module = await import('./App');
-  const { MemoryRouter } = await import('react-router-dom');
-  render(
-    <MemoryRouter>
-      <module.default />
+function renderApp(initialEntry = '/') {
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <App />
     </MemoryRouter>,
   );
 }
 
 describe('App', () => {
   afterEach(() => {
-    vi.resetModules();
     vi.restoreAllMocks();
   });
 
-  it('renders a full-page loader while the session is checked', async () => {
-    mockAuth({ loading: true });
+  it('renders a full-page loader while the session is checked', () => {
+    authState.user = null;
+    authState.needsSetup = null;
+    authState.loading = true;
 
-    await renderApp();
+    renderApp();
 
     expect(screen.getByLabelText('Loading')).toBeInTheDocument();
     expect(
@@ -66,21 +60,42 @@ describe('App', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('sends first-run visitors to setup', async () => {
-    mockAuth({ needsSetup: true });
+  it('sends first-run visitors to setup', () => {
+    authState.user = null;
+    authState.needsSetup = true;
+    authState.loading = false;
 
-    await renderApp();
+    renderApp();
 
-    expect(await screen.findByText('Welcome to Job Track')).toBeInTheDocument();
+    expect(screen.getByText('Welcome to Job Track')).toBeInTheDocument();
   });
 
-  it('shows the login page for signed-out visitors', async () => {
-    mockAuth({ user: null, needsSetup: false });
+  it('shows the login page for signed-out visitors', () => {
+    authState.user = null;
+    authState.needsSetup = false;
+    authState.loading = false;
 
-    await renderApp();
+    renderApp();
+
+    expect(screen.getByText('Sign in to your account.')).toBeInTheDocument();
+  });
+
+  it('routes unknown signed-in paths to the dashboard', async () => {
+    authState.user = {
+      id: 1,
+      name: 'Alice Example',
+      email: 'alice@example.com',
+      roles: ['ROLE_USER'],
+      createdAt: '2026-01-01T00:00:00Z',
+    };
+    authState.needsSetup = false;
+    authState.loading = false;
+    vi.spyOn(api, 'get').mockResolvedValue([]);
+
+    renderApp('/unknown');
 
     expect(
-      await screen.findByText('Sign in to your account.'),
+      await screen.findByRole('button', { name: 'New job search' }),
     ).toBeInTheDocument();
   });
 });

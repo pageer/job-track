@@ -26,15 +26,11 @@ final class ListJobActivitiesTool implements Tool
 
     public function schema(): array
     {
-        return [
-            'type' => 'object',
-            'properties' => [
-                'from' => ['type' => 'string', 'description' => 'Optional inclusive start date (YYYY-MM-DD).'],
-                'to' => ['type' => 'string', 'description' => 'Optional inclusive end date (YYYY-MM-DD).'],
-                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 20],
-            ],
-            'additionalProperties' => false,
-        ];
+        return Schemas::object([
+            'from' => ['type' => 'string', 'description' => 'Optional inclusive start date (YYYY-MM-DD).'],
+            'to' => ['type' => 'string', 'description' => 'Optional inclusive end date (YYYY-MM-DD).'],
+            'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 20],
+        ]);
     }
 
     public function __invoke(User $user, array $args): ToolResult

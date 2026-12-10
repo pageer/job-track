@@ -3,6 +3,8 @@
  * only — the page calls the shared `api` client itself.
  */
 
+import { formatDate } from './utils';
+
 export interface ApiTokenInfo {
   id: number;
   label: string;
@@ -19,10 +21,6 @@ export interface CreatedApiTokenResponse {
   notice: string;
 }
 
-/** Response shape of POST /api/tokens and its regenerate sibling. */
-export const TOKEN_SHOWN_ONCE_NOTICE =
-  'Copy this token now. It is shown only once and cannot be recovered.';
-
 /**
  * Human label for when a token stops working: expiry date, or "no expiry".
  */
@@ -32,8 +30,8 @@ export function expiryLabel(token: ApiTokenInfo): string {
   }
 
   return token.expired
-    ? `Expired ${shortDate(token.expiresAt)}`
-    : `Expires ${shortDate(token.expiresAt)}`;
+    ? `Expired ${formatDate(token.expiresAt)}`
+    : `Expires ${formatDate(token.expiresAt)}`;
 }
 
 /**
@@ -41,7 +39,7 @@ export function expiryLabel(token: ApiTokenInfo): string {
  */
 export function lastUsedLabel(token: ApiTokenInfo): string {
   return token.lastUsedAt
-    ? `Used ${shortDate(token.lastUsedAt)}`
+    ? `Used ${formatDate(token.lastUsedAt)}`
     : 'Never used';
 }
 
@@ -79,17 +77,4 @@ export function validateExpiryInput(value: string): string | null {
   }
 
   return null;
-}
-
-function shortDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-
-  return date.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
 }

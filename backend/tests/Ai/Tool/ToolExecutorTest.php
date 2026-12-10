@@ -11,6 +11,7 @@ use App\Ai\Tool\ToolResult;
 use App\Entity\User;
 use App\Enum\AiActionOperation;
 use App\Exception\DomainValidationException;
+use App\Tests\EntityFactoryTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -18,6 +19,8 @@ use Psr\Log\LoggerInterface;
 
 final class ToolExecutorTest extends TestCase
 {
+    use EntityFactoryTrait;
+
     private User $user;
 
     private LoggerInterface&MockObject $logger;
@@ -29,9 +32,7 @@ final class ToolExecutorTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->user = new User();
-        $this->setId($this->user, 1);
-        $this->user->setEmail('user@example.com')->setName('User');
+        $this->user = $this->makeUser(1);
         $this->logger = $this->createMock(LoggerInterface::class);
     }
 
@@ -165,38 +166,37 @@ final class ToolExecutorTest extends TestCase
         $this->assertSame('{"url":"https://example.com/a","name":"José"}', $result);
     }
 
-    private function tool(\Closure $callback): Tool
+    public function testUnencodableToolDataAnswersWithTheErrorContract(): void
     {
-        return new class ($callback) implements Tool {
-            public function __construct(private \Closure $callback)
-            {
-            }
+        $entityManager = $this->entityManager();
+        // Invalid UTF-8 forces json_encode to throw.
+        $tool = $this->tool(static fn (): ToolResult => new ToolResult(['bad' => "\xB1\x31"]));
 
-            public function name(): string
-            {
-                return 'fake_tool';
-            }
+        $result = (new ToolExecutor($entityManager, $this->logger))->execute($tool, $this->user, 'turn-1', []);
 
-            public function description(): string
-            {
-                return 'Fake tool';
-            }
-
-            public function schema(): array
-            {
-                return ['type' => 'object'];
-            }
-
-            public function __invoke(User $user, array $args): ToolResult
-            {
-                return ($this->callback)($user, $args);
-            }
-        };
+        $this->assertSame('{"error":"Could not encode the tool result."}', $result);
     }
 
-    private function setId(object $entity, int $id): void
+    public function testKeepsTheErrorContractWhenTheTransactionCannotStart(): void
     {
-        $property = new \ReflectionProperty($entity, 'id');
-        $property->setValue($entity, $id);
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('wrapInTransaction')->willThrowException(new DomainValidationException('Cannot start a transaction.'));
+
+        $tool = $this->tool(static fn (): ToolResult => new ToolResult(['unreachable' => true]));
+
+        $result = (new ToolExecutor($entityManager, $this->logger))->execute($tool, $this->user, 'turn-1', []);
+
+        $this->assertSame('{"error":"Cannot start a transaction."}', $result);
+    }
+
+    private function tool(\Closure $callback): Tool
+    {
+        $tool = $this->createStub(Tool::class);
+        $tool->method('name')->willReturn('fake_tool');
+        $tool->method('description')->willReturn('Fake tool');
+        $tool->method('schema')->willReturn(['type' => 'object']);
+        $tool->method('__invoke')->willReturnCallback($callback);
+
+        return $tool;
     }
 }

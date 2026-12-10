@@ -31,13 +31,7 @@ class ContactRepository extends ServiceEntityRepository
 
     public function findOneForPerson(int $personId, int $id): ?Contact
     {
-        return $this->createQueryBuilder('c')
-            ->where('c.id = :id')
-            ->andWhere('c.person = :personId')
-            ->setParameter('id', $id)
-            ->setParameter('personId', $personId)
-            ->getQuery()
-            ->getOneOrNullResult();
+        return $this->findOneBy(['person' => $personId, 'id' => $id]);
     }
 
     public function findForPersonAndDate(int $personId, \DateTimeImmutable $date, ?string $description): ?Contact

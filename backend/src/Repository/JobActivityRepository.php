@@ -33,13 +33,7 @@ class JobActivityRepository extends ServiceEntityRepository
 
     public function findOneForUser(int $userId, int $id): ?JobActivity
     {
-        return $this->createQueryBuilder('a')
-            ->where('a.id = :id')
-            ->andWhere('a.user = :userId')
-            ->setParameter('id', $id)
-            ->setParameter('userId', $userId)
-            ->getQuery()
-            ->getOneOrNullResult();
+        return $this->findOneBy(['user' => $userId, 'id' => $id]);
     }
 
     /**

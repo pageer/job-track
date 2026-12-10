@@ -8,25 +8,26 @@ use App\Entity\Company;
 use App\Entity\Person;
 use App\Entity\User;
 use App\Exception\DomainValidationException;
-use App\Service\CompanyResolution;
 use App\Service\CompanyResolver;
 use App\Service\PersonService;
+use App\Tests\EntityFactoryTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 
 final class PersonServiceTest extends TestCase
 {
+    use EntityFactoryTrait;
+
     private User $user;
 
     protected function setUp(): void
     {
-        $this->user = $this->createUser(1);
+        $this->user = $this->makeUser(1);
     }
 
     public function testCreatePersistsAValidPerson(): void
     {
-        $company = $this->createCompany(3);
+        $company = $this->makeCompany(3, user: $this->user);
 
         $persisted = null;
         $entityManager = $this->createMock(EntityManagerInterface::class);
@@ -36,7 +37,7 @@ final class PersonServiceTest extends TestCase
                 $persisted = $entity;
             });
 
-        $service = new PersonService($this->resolverReturning(new CompanyResolution($company)), $entityManager);
+        $service = new PersonService($this->resolverReturning($company), $entityManager);
 
         $person = $service->create($this->user, [
             'name' => '  Jane Doe  ',
@@ -85,10 +86,7 @@ final class PersonServiceTest extends TestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->never())->method('persist');
 
-        $service = new PersonService(
-            $this->resolverReturning(new CompanyResolution(null, 'Company not found.')),
-            $entityManager,
-        );
+        $service = new PersonService($this->resolverThrowing(), $entityManager);
 
         $this->expectException(DomainValidationException::class);
         $this->expectExceptionMessage('Company not found.');
@@ -101,7 +99,7 @@ final class PersonServiceTest extends TestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->once())->method('persist');
 
-        $service = new PersonService($this->resolverReturning(new CompanyResolution(null)), $entityManager);
+        $service = new PersonService($this->resolverReturning(null), $entityManager);
 
         $person = $service->create($this->user, [
             'name' => 'Jane Doe',
@@ -118,10 +116,10 @@ final class PersonServiceTest extends TestCase
 
     public function testUpdateOnlyTouchesSuppliedFields(): void
     {
-        $person = $this->createPerson(5);
+        $person = $this->makePerson(5, user: $this->user);
         $person->setEmail('old@example.com')->setNotes('Old notes');
 
-        $service = new PersonService($this->resolverReturning(new CompanyResolution(null)), $this->createMock(EntityManagerInterface::class));
+        $service = new PersonService($this->resolverReturning(null), $this->createMock(EntityManagerInterface::class));
 
         $updated = $service->update($person, $this->user, ['name' => '  Jane Smith  ']);
 
@@ -133,14 +131,27 @@ final class PersonServiceTest extends TestCase
 
     public function testUpdateClearsACompanyWhenAnEmptyNameIsSupplied(): void
     {
-        $person = $this->createPerson(5);
-        $person->setCompany($this->createCompany(3));
+        $person = $this->makePerson(5, user: $this->user);
+        $person->setCompany($this->makeCompany(3, user: $this->user));
 
-        $service = new PersonService($this->resolverReturning(new CompanyResolution(null)), $this->createMock(EntityManagerInterface::class));
+        $service = new PersonService($this->resolverReturning(null), $this->createMock(EntityManagerInterface::class));
 
         $service->update($person, $this->user, ['companyName' => '']);
 
         $this->assertNull($person->getCompany());
+    }
+
+    public function testUpdateClearsOptionalFieldsWithEmptyStrings(): void
+    {
+        $person = $this->makePerson(5, user: $this->user);
+        $person->setLinkedInUrl('https://linkedin.com/in/jane')->setNotes('Old notes');
+
+        $service = new PersonService($this->createMock(CompanyResolver::class), $this->createMock(EntityManagerInterface::class));
+
+        $service->update($person, $this->user, ['linkedInUrl' => '', 'notes' => 'Follow-up notes']);
+
+        $this->assertNull($person->getLinkedInUrl());
+        $this->assertSame('Follow-up notes', $person->getNotes());
     }
 
     public function testUpdateRejectsABlankName(): void
@@ -150,7 +161,7 @@ final class PersonServiceTest extends TestCase
         $this->expectException(DomainValidationException::class);
         $this->expectExceptionMessage('A name is required.');
 
-        $service->update($this->createPerson(5), $this->user, ['name' => '']);
+        $service->update($this->makePerson(5), $this->user, ['name' => '']);
     }
 
     public function testUpdateRejectsAnInvalidEmail(): void
@@ -160,62 +171,32 @@ final class PersonServiceTest extends TestCase
         $this->expectException(DomainValidationException::class);
         $this->expectExceptionMessage('Please provide a valid email address.');
 
-        $service->update($this->createPerson(5), $this->user, ['email' => 'nope']);
+        $service->update($this->makePerson(5), $this->user, ['email' => 'nope']);
     }
 
     public function testUpdateRejectsACompanyResolutionError(): void
     {
-        $service = new PersonService(
-            $this->resolverReturning(new CompanyResolution(null, 'Company not found.')),
-            $this->createMock(EntityManagerInterface::class),
-        );
+        $service = new PersonService($this->resolverThrowing(), $this->createMock(EntityManagerInterface::class));
 
         $this->expectException(DomainValidationException::class);
         $this->expectExceptionMessage('Company not found.');
 
-        $service->update($this->createPerson(5), $this->user, ['companyId' => 9]);
+        $service->update($this->makePerson(5), $this->user, ['companyId' => 9]);
     }
 
-    private function resolverReturning(CompanyResolution $resolution): CompanyResolver
+    private function resolverReturning(?Company $company): CompanyResolver
     {
         $resolver = $this->createMock(CompanyResolver::class);
-        $resolver->method('resolve')->willReturn($resolution);
+        $resolver->method('resolve')->willReturn($company);
 
         return $resolver;
     }
 
-    private function createUser(int $id): User
+    private function resolverThrowing(): CompanyResolver
     {
-        $user = new User();
-        $this->setId($user, $id);
-        $user->setEmail('user' . $id . '@example.com')->setName('User ' . $id);
+        $resolver = $this->createMock(CompanyResolver::class);
+        $resolver->method('resolve')->willThrowException(new DomainValidationException('Company not found.'));
 
-        return $user;
-    }
-
-    private function createCompany(int $id): Company
-    {
-        $company = new Company();
-        $this->setId($company, $id);
-        $company->setUser($this->user);
-        $company->setName('Acme Inc');
-
-        return $company;
-    }
-
-    private function createPerson(int $id): Person
-    {
-        $person = new Person();
-        $this->setId($person, $id);
-        $person->setUser($this->user);
-        $person->setName('Jane Doe');
-
-        return $person;
-    }
-
-    private function setId(object $entity, int $id): void
-    {
-        $property = new ReflectionProperty($entity, 'id');
-        $property->setValue($entity, $id);
+        return $resolver;
     }
 }

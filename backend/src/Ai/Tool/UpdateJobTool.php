@@ -32,18 +32,13 @@ final class UpdateJobTool implements Tool
 
     public function schema(): array
     {
-        return [
-            'type' => 'object',
-            'properties' => [
-                'jobId' => ['type' => 'integer', 'minimum' => 1],
-                'title' => ['type' => 'string'],
-                'company' => ['type' => 'string'],
-                'status' => ['type' => 'string', 'enum' => JobStatus::values()],
-                'descriptionUrl' => ['type' => 'string'],
-            ],
-            'required' => ['jobId'],
-            'additionalProperties' => false,
-        ];
+        return Schemas::object([
+            'jobId' => ['type' => 'integer', 'minimum' => 1],
+            'title' => ['type' => 'string'],
+            'company' => ['type' => 'string'],
+            'status' => ['type' => 'string', 'enum' => JobStatus::values()],
+            'descriptionUrl' => ['type' => 'string'],
+        ], ['jobId']);
     }
 
     public function __invoke(User $user, array $args): ToolResult

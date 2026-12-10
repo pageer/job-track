@@ -31,18 +31,13 @@ final class UpdateJobActivityTool implements Tool
 
     public function schema(): array
     {
-        return [
-            'type' => 'object',
-            'properties' => [
-                'activityId' => ['type' => 'integer', 'minimum' => 1],
-                'description' => ['type' => 'string'],
-                'date' => ['type' => 'string', 'description' => 'New date (YYYY-MM-DD).'],
-                'hoursSpent' => ['type' => 'number', 'exclusiveMinimum' => 0, 'maximum' => 24],
-                'details' => ['type' => 'string'],
-            ],
-            'required' => ['activityId'],
-            'additionalProperties' => false,
-        ];
+        return Schemas::object([
+            'activityId' => ['type' => 'integer', 'minimum' => 1],
+            'description' => ['type' => 'string'],
+            'date' => ['type' => 'string', 'description' => 'New date (YYYY-MM-DD).'],
+            'hoursSpent' => ['type' => 'number', 'exclusiveMinimum' => 0, 'maximum' => 24],
+            'details' => ['type' => 'string'],
+        ], ['activityId']);
     }
 
     public function __invoke(User $user, array $args): ToolResult

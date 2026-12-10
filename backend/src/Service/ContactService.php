@@ -28,7 +28,7 @@ class ContactService
      */
     public function create(Person $person, array $data): Contact
     {
-        $date = self::parseDate($data['date'] ?? null);
+        $date = IsoDate::parse($data['date'] ?? null);
         if (null === $date) {
             throw new DomainValidationException('A valid date (YYYY-MM-DD) is required.');
         }
@@ -36,7 +36,7 @@ class ContactService
         $contact = new Contact();
         $contact->setPerson($person);
         $contact->setDate($date);
-        $contact->setDescription(self::nullableString($data['description'] ?? null));
+        $contact->setDescription(Text::nullableString($data['description'] ?? null));
         $contact->setNeedsFollowUp(true === ($data['needsFollowUp'] ?? false));
 
         $this->entityManager->persist($contact);
@@ -52,7 +52,7 @@ class ContactService
     public function update(Contact $contact, array $data): Contact
     {
         if (array_key_exists('date', $data)) {
-            $date = self::parseDate($data['date']);
+            $date = IsoDate::parse($data['date']);
             if (null === $date) {
                 throw new DomainValidationException('The date must be a valid date (YYYY-MM-DD).');
             }
@@ -60,7 +60,7 @@ class ContactService
         }
 
         if (array_key_exists('description', $data)) {
-            $contact->setDescription(self::nullableString($data['description']));
+            $contact->setDescription(Text::nullableString($data['description']));
         }
 
         if (array_key_exists('needsFollowUp', $data)) {
@@ -68,23 +68,5 @@ class ContactService
         }
 
         return $contact;
-    }
-
-    private static function parseDate(mixed $value): ?\DateTimeImmutable
-    {
-        if (null === $value || '' === $value || !is_string($value)) {
-            return null;
-        }
-
-        return IsoDate::parse($value);
-    }
-
-    private static function nullableString(mixed $value): ?string
-    {
-        if (null === $value || '' === $value) {
-            return null;
-        }
-
-        return (string) $value;
     }
 }

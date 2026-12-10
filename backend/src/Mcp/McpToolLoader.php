@@ -6,7 +6,6 @@ namespace App\Mcp;
 
 use App\Ai\Tool\Tool;
 use App\Ai\Tool\ToolExecutor;
-use App\Ai\Tool\ToolRegistry;
 use App\Entity\User;
 use Mcp\Capability\Registry\Loader\LoaderInterface;
 use Mcp\Capability\Registry\ReferenceHandler;
@@ -16,21 +15,23 @@ use Mcp\Schema\Tool as McpTool;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 /**
- * Bridges the AI tool catalog to MCP.
+ * Bridges the explicit tool catalog to MCP.
  *
  * One generic loader instead of one attribute-decorated adapter per tool: for
- * every Tool in the shared ToolRegistry (the same catalog the chat agent
- * uses) it registers an MCP tool whose inputSchema is the tool's own JSON
- * schema and whose handler delegates to ToolExecutor — the same transaction,
- * audit rows and error-as-result handling the chat agent gets.
+ * every tool in the configured allowlist it registers an MCP tool whose
+ * inputSchema is the tool's own JSON schema and whose handler delegates to
+ * ToolExecutor (transaction + Monolog write log + error-as-result).
  *
  * The handler closures are bound to ReferenceHandler's scope, which makes the
  * SDK pass them the raw argument bag instead of mapping it by parameter name.
  */
 final class McpToolLoader implements LoaderInterface
 {
+    /**
+     * @param list<Tool> $tools
+     */
     public function __construct(
-        private ToolRegistry $toolRegistry,
+        private array $tools,
         private ToolExecutor $toolExecutor,
         private McpToolRateLimiter $rateLimiter,
         private TokenStorageInterface $tokenStorage,
@@ -39,7 +40,7 @@ final class McpToolLoader implements LoaderInterface
 
     public function load(RegistryInterface $registry): void
     {
-        foreach ($this->toolRegistry->all() as $tool) {
+        foreach ($this->tools as $tool) {
             $registry->registerTool(
                 new McpTool(
                     name: $tool->name(),

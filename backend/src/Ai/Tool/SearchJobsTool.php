@@ -28,16 +28,12 @@ final class SearchJobsTool implements Tool
 
     public function schema(): array
     {
-        return [
-            'type' => 'object',
-            'properties' => [
-                'query' => ['type' => 'string', 'description' => 'Optional text to match against the job title.'],
-                'company' => ['type' => 'string', 'description' => 'Optional text to match against the company name.'],
-                'status' => ['type' => 'string', 'enum' => JobStatus::values()],
-                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 20],
-            ],
-            'additionalProperties' => false,
-        ];
+        return Schemas::object([
+            'query' => ['type' => 'string', 'description' => 'Optional text to match against the job title.'],
+            'company' => ['type' => 'string', 'description' => 'Optional text to match against the company name.'],
+            'status' => ['type' => 'string', 'enum' => JobStatus::values()],
+            'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 20],
+        ]);
     }
 
     public function __invoke(User $user, array $args): ToolResult

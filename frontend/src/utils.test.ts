@@ -189,6 +189,14 @@ describe('onlyLinkHref', () => {
     expect(onlyLinkHref('<p><a href=" ">blank</a></p>')).toBeNull();
     expect(onlyLinkHref('<p><img src="letter.png"></p>')).toBeNull();
   });
+
+  it('returns null when the only link is accompanied by media', () => {
+    expect(
+      onlyLinkHref(
+        '<p><a href="https://example.com/letter.pdf">https://example.com/letter.pdf</a><video src="clip.mp4"></video></p>',
+      ),
+    ).toBeNull();
+  });
 });
 
 describe('formatDateKey', () => {

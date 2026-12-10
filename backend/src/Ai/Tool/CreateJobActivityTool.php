@@ -29,17 +29,12 @@ final class CreateJobActivityTool implements Tool
 
     public function schema(): array
     {
-        return [
-            'type' => 'object',
-            'properties' => [
-                'description' => ['type' => 'string', 'description' => 'Short description of the activity.'],
-                'date' => ['type' => 'string', 'description' => 'Date the activity happened (YYYY-MM-DD).'],
-                'hoursSpent' => ['type' => 'number', 'exclusiveMinimum' => 0, 'maximum' => 24, 'description' => 'Hours spent, greater than 0 and at most 24.'],
-                'details' => ['type' => 'string', 'description' => 'Optional longer details.'],
-            ],
-            'required' => ['description', 'date', 'hoursSpent'],
-            'additionalProperties' => false,
-        ];
+        return Schemas::object([
+            'description' => ['type' => 'string', 'description' => 'Short description of the activity.'],
+            'date' => ['type' => 'string', 'description' => 'Date the activity happened (YYYY-MM-DD).'],
+            'hoursSpent' => ['type' => 'number', 'exclusiveMinimum' => 0, 'maximum' => 24, 'description' => 'Hours spent, greater than 0 and at most 24.'],
+            'details' => ['type' => 'string', 'description' => 'Optional longer details.'],
+        ], ['description', 'date', 'hoursSpent']);
     }
 
     public function __invoke(User $user, array $args): ToolResult

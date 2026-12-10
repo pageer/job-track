@@ -101,7 +101,7 @@ final class PersonControllerTest extends ControllerTestCase
     {
         $company = $this->createCompany(3, name: 'Acme Inc');
         $companyRepository = $this->createMock(CompanyRepository::class);
-        $companyRepository->method('find')->with(3)->willReturn($company);
+        $companyRepository->method('findOneForUser')->with(1, 3)->willReturn($company);
 
         $persisted = null;
         $entityManager = $this->createMock(EntityManagerInterface::class);
@@ -221,7 +221,7 @@ final class PersonControllerTest extends ControllerTestCase
         $otherUser = $this->createUser(2);
         $company = $this->createCompany(3, $otherUser);
         $companyRepository = $this->createMock(CompanyRepository::class);
-        $companyRepository->method('find')->with(3)->willReturn($company);
+        $companyRepository->method('findOneForUser')->willReturn(null);
 
         $controller = $this->personController($this->createMock(PersonRepository::class), $companyRepository, $this->createMock(EntityManagerInterface::class));
         $this->bindController($controller);

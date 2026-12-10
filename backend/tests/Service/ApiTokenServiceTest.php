@@ -9,23 +9,24 @@ use App\Entity\User;
 use App\Exception\DomainValidationException;
 use App\Repository\ApiTokenRepository;
 use App\Service\ApiTokenService;
+use App\Tests\EntityFactoryTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 
 final class ApiTokenServiceTest extends TestCase
 {
+    use EntityFactoryTrait;
+
     private User $user;
 
     protected function setUp(): void
     {
-        $this->user = new User();
-        $this->setId($this->user, 1);
-        $this->user->setEmail('user@example.com')->setName('User');
+        $this->user = $this->makeUser(1);
     }
 
     public function testGeneratePersistsTheHashAndReturnsThePlaintextOnce(): void
     {
+        $expiresAt = new \DateTimeImmutable('+30 days');
         $persisted = null;
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->method('persist')->willReturnCallback(function (mixed $entity) use (&$persisted): void {
@@ -35,12 +36,12 @@ final class ApiTokenServiceTest extends TestCase
         $repository = $this->createMock(ApiTokenRepository::class);
         $service = new ApiTokenService($repository, $entityManager);
 
-        $created = $service->generate($this->user, 'work laptop');
+        $created = $service->generate($this->user, 'work laptop', $expiresAt);
 
         $this->assertSame($persisted, $created->token);
         $this->assertSame($this->user, $created->token->getUser());
         $this->assertSame('work laptop', $created->token->getLabel());
-        $this->assertNull($created->token->getExpiresAt());
+        $this->assertSame($expiresAt, $created->token->getExpiresAt());
 
         // 4-char prefix + 43 chars of base64url from 32 random bytes.
         $this->assertSame(47, mb_strlen($created->plaintext));
@@ -48,17 +49,6 @@ final class ApiTokenServiceTest extends TestCase
         $this->assertSame(1, preg_match('/^jtk_[A-Za-z0-9_-]{43}$/', $created->plaintext));
         $this->assertSame(mb_substr($created->plaintext, 0, 11), $created->token->getTokenPrefix());
         $this->assertSame(hash('sha256', $created->plaintext), $created->token->getTokenHash());
-    }
-
-    public function testGenerateAcceptsAnExpiry(): void
-    {
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $service = new ApiTokenService($this->createMock(ApiTokenRepository::class), $entityManager);
-
-        $expiresAt = new \DateTimeImmutable('+30 days');
-        $created = $service->generate($this->user, 'laptop', $expiresAt);
-
-        $this->assertSame($expiresAt, $created->token->getExpiresAt());
     }
 
     public function testVerifyResolvesTheTokenForItsPlaintext(): void
@@ -82,11 +72,8 @@ final class ApiTokenServiceTest extends TestCase
 
     public function testVerifyRejectsAnExpiredToken(): void
     {
-        $token = new ApiToken();
-        $this->setId($token, 2);
-        $token->setUser($this->user)
-            ->setLabel('old')
-            ->setTokenHash(str_repeat('a', 64))
+        $token = $this->makeApiToken(2, $this->user, 'old');
+        $token->setTokenHash(str_repeat('a', 64))
             ->setTokenPrefix('jtk_abcdef')
             ->setExpiresAt(new \DateTimeImmutable('-1 hour'));
 
@@ -100,11 +87,8 @@ final class ApiTokenServiceTest extends TestCase
 
     public function testVerifyTouchesLastUsedAtMostOncePerInterval(): void
     {
-        $token = new ApiToken();
-        $this->setId($token, 2);
-        $token->setUser($this->user)
-            ->setLabel('laptop')
-            ->setTokenHash(str_repeat('a', 64))
+        $token = $this->makeApiToken(2, $this->user, 'laptop');
+        $token->setTokenHash(str_repeat('a', 64))
             ->setTokenPrefix('jtk_abcdef');
 
         // Fresh token (never used): the first verify must write lastUsedAt.
@@ -181,11 +165,5 @@ final class ApiTokenServiceTest extends TestCase
 
         // PHP's parser would silently normalise this to 2027-03-03.
         ApiTokenService::parseExpiry('2027-02-31');
-    }
-
-    private function setId(object $entity, int $id): void
-    {
-        $property = new ReflectionProperty($entity, 'id');
-        $property->setValue($entity, $id);
     }
 }

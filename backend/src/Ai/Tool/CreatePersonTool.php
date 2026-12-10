@@ -33,18 +33,13 @@ final class CreatePersonTool implements Tool
 
     public function schema(): array
     {
-        return [
-            'type' => 'object',
-            'properties' => [
-                'name' => ['type' => 'string', 'description' => 'Full name of the person.'],
-                'email' => ['type' => 'string', 'description' => 'Optional email address.'],
-                'linkedInUrl' => ['type' => 'string', 'description' => 'Optional LinkedIn profile URL.'],
-                'notes' => ['type' => 'string', 'description' => 'Optional free-form notes.'],
-                'companyName' => ['type' => 'string', 'description' => 'Optional company name; created if it does not exist.'],
-            ],
-            'required' => ['name'],
-            'additionalProperties' => false,
-        ];
+        return Schemas::object([
+            'name' => ['type' => 'string', 'description' => 'Full name of the person.'],
+            'email' => ['type' => 'string', 'description' => 'Optional email address.'],
+            'linkedInUrl' => ['type' => 'string', 'description' => 'Optional LinkedIn profile URL.'],
+            'notes' => ['type' => 'string', 'description' => 'Optional free-form notes.'],
+            'companyName' => ['type' => 'string', 'description' => 'Optional company name; created if it does not exist.'],
+        ], ['name']);
     }
 
     public function __invoke(User $user, array $args): ToolResult

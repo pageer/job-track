@@ -33,7 +33,7 @@ class JobActivityService
             throw new DomainValidationException('A description is required.');
         }
 
-        $date = self::parseDate($data['date'] ?? null);
+        $date = IsoDate::parse($data['date'] ?? null);
         if (null === $date) {
             throw new DomainValidationException('A valid date (YYYY-MM-DD) is required.');
         }
@@ -43,7 +43,7 @@ class JobActivityService
         $activity = new JobActivity();
         $activity->setUser($user);
         $activity->setDescription($description);
-        $activity->setDetails(self::nullableString($data['details'] ?? null));
+        $activity->setDetails(Text::nullableString($data['details'] ?? null));
         $activity->setDate($date);
         $activity->setHoursSpent($hoursSpent);
 
@@ -68,7 +68,7 @@ class JobActivityService
         }
 
         if (array_key_exists('date', $data)) {
-            $date = self::parseDate($data['date']);
+            $date = IsoDate::parse($data['date']);
             if (null === $date) {
                 throw new DomainValidationException('The date must be a valid date (YYYY-MM-DD).');
             }
@@ -80,7 +80,7 @@ class JobActivityService
         }
 
         if (array_key_exists('details', $data)) {
-            $activity->setDetails(self::nullableString($data['details']));
+            $activity->setDetails(Text::nullableString($data['details']));
         }
 
         return $activity;
@@ -93,23 +93,5 @@ class JobActivityService
         }
 
         return (float) $hoursSpent;
-    }
-
-    private static function parseDate(mixed $value): ?\DateTimeImmutable
-    {
-        if (null === $value || '' === $value || !is_string($value)) {
-            return null;
-        }
-
-        return IsoDate::parse($value);
-    }
-
-    private static function nullableString(mixed $value): ?string
-    {
-        if (null === $value || '' === $value) {
-            return null;
-        }
-
-        return (string) $value;
     }
 }

@@ -11,7 +11,6 @@ use App\Service\ApiTokenService;
 use App\Service\ApiTokenWithSecret;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\MockObject\MockObject;
-use ReflectionProperty;
 use Symfony\Component\HttpFoundation\Response;
 
 final class ApiTokenControllerTest extends ControllerTestCase
@@ -134,21 +133,33 @@ final class ApiTokenControllerTest extends ControllerTestCase
         $this->assertSame('jtk_new-secret-value', $this->decodeJson($response)['plaintext']);
     }
 
-    public function testRegenerateRejectsATokenTheUserDoesNotOwn(): void
+    public function testRegenerateRejectsAnInvalidExpiry(): void
     {
-        $this->loginAs(2);
-        $controller = new ApiTokenController(
-            $this->tokenService,
-            $this->tokenRepository,
-            $this->entityManager,
-        );
-        $this->bindController($controller);
-        $this->tokenRepository->method('findOneForUser')->willReturn(null);
+        $this->tokenRepository->method('findOneForUser')->willReturn($this->token());
         $this->tokenService->expects($this->never())->method('regenerate');
 
-        $response = $controller->regenerate(3, $this->jsonRequest('POST', '/api/tokens/3/regenerate', []));
+        $response = $this->controller->regenerate(3, $this->jsonRequest('POST', '/api/tokens/3/regenerate', [
+            'expiresAt' => 'yesterday',
+        ]));
 
-        $this->assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
+        $this->assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $response->getStatusCode());
+        $this->assertSame(
+            'The expiry must be a date (YYYY-MM-DD) in the future.',
+            $this->decodeJson($response)['error'],
+        );
+    }
+
+    public function testRegenerateAndDeleteRejectATokenTheUserDoesNotOwn(): void
+    {
+        $this->tokenRepository->method('findOneForUser')->willReturn(null);
+        $this->tokenService->expects($this->never())->method('regenerate');
+        $this->entityManager->expects($this->never())->method('remove');
+
+        $regenerated = $this->controller->regenerate(3, $this->jsonRequest('POST', '/api/tokens/3/regenerate', []));
+        $deleted = $this->controller->delete(3);
+
+        $this->assertSame(Response::HTTP_NOT_FOUND, $regenerated->getStatusCode());
+        $this->assertSame(Response::HTTP_NOT_FOUND, $deleted->getStatusCode());
     }
 
     public function testDeleteRemovesAToken(): void
@@ -164,21 +175,10 @@ final class ApiTokenControllerTest extends ControllerTestCase
         $this->assertTrue($this->decodeJson($response)['success']);
     }
 
-    public function testDeleteRejectsATokenTheUserDoesNotOwn(): void
-    {
-        $this->tokenRepository->method('findOneForUser')->willReturn(null);
-        $this->entityManager->expects($this->never())->method('remove');
-
-        $response = $this->controller->delete(3);
-
-        $this->assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
-    }
-
     private function token(): ApiToken
     {
         $token = new ApiToken();
-        $property = new ReflectionProperty($token, 'id');
-        $property->setValue($token, 3);
+        $this->setId($token, 3);
         $token->setUser($this->user)
             ->setLabel('Laptop')
             ->setTokenHash(str_repeat('a', 64))

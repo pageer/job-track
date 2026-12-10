@@ -33,23 +33,19 @@ class PersonService
             throw new DomainValidationException('A name is required.');
         }
 
-        $email = self::nullableString($data['email'] ?? null);
+        $email = Text::nullableString($data['email'] ?? null);
         if (null !== $email && false === filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new DomainValidationException('Please provide a valid email address.');
         }
 
-        $resolution = $this->companyResolver->resolve($data, $user);
-        if (null !== $resolution->error) {
-            throw new DomainValidationException($resolution->error);
-        }
-
+        $company = $this->companyResolver->resolve($data, $user);
         $person = new Person();
         $person->setUser($user);
         $person->setName($name);
-        $person->setCompany($resolution->company);
+        $person->setCompany($company);
         $person->setEmail($email);
-        $person->setLinkedInUrl(self::nullableString($data['linkedInUrl'] ?? null));
-        $person->setNotes(self::nullableString($data['notes'] ?? null));
+        $person->setLinkedInUrl(Text::nullableString($data['linkedInUrl'] ?? null));
+        $person->setNotes(Text::nullableString($data['notes'] ?? null));
 
         $this->entityManager->persist($person);
 
@@ -72,7 +68,7 @@ class PersonService
         }
 
         if (array_key_exists('email', $data)) {
-            $email = self::nullableString($data['email']);
+            $email = Text::nullableString($data['email']);
             if (null !== $email && false === filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 throw new DomainValidationException('Please provide a valid email address.');
             }
@@ -80,30 +76,17 @@ class PersonService
         }
 
         if (array_key_exists('linkedInUrl', $data)) {
-            $person->setLinkedInUrl(self::nullableString($data['linkedInUrl']));
+            $person->setLinkedInUrl(Text::nullableString($data['linkedInUrl']));
         }
 
         if (array_key_exists('notes', $data)) {
-            $person->setNotes(self::nullableString($data['notes']));
+            $person->setNotes(Text::nullableString($data['notes']));
         }
 
         if (array_key_exists('companyId', $data) || array_key_exists('companyName', $data)) {
-            $resolution = $this->companyResolver->resolve($data, $user);
-            if (null !== $resolution->error) {
-                throw new DomainValidationException($resolution->error);
-            }
-            $person->setCompany($resolution->company);
+            $person->setCompany($this->companyResolver->resolve($data, $user));
         }
 
         return $person;
-    }
-
-    private static function nullableString(mixed $value): ?string
-    {
-        if (null === $value || '' === $value) {
-            return null;
-        }
-
-        return (string) $value;
     }
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import type { Accomplishment } from '../types';
 import CareerPage from './CareerPage';
 
@@ -97,6 +97,49 @@ describe('CareerPage', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('opens and cancels the add form from the empty state', async () => {
+    mockList([]);
+    const post = vi.spyOn(api, 'post');
+    render(<CareerPage />);
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Add your first accomplishment',
+      }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Add accomplishment' }),
+    ).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(
+      screen.queryByRole('dialog', { name: 'Add accomplishment' }),
+    ).not.toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('cancels the add form without saving', async () => {
+    mockList([]);
+    const post = vi.spyOn(api, 'post');
+    render(<CareerPage />);
+
+    await screen.findByText('No accomplishments yet.');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add your first accomplishment' }),
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole('dialog', { name: 'Add accomplishment' }),
+      ).getByRole('button', { name: 'Cancel' }),
+    );
+
+    expect(
+      screen.queryByRole('dialog', { name: 'Add accomplishment' }),
+    ).not.toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('adds a new accomplishment', async () => {
     mockList([]);
     const post = vi.spyOn(api, 'post').mockResolvedValue(newer);
@@ -185,6 +228,75 @@ describe('CareerPage', () => {
 
     expect(
       await screen.findByText('Failed to load accomplishments.'),
+    ).toBeInTheDocument();
+  });
+
+  it('surfaces API and generic save failures', async () => {
+    mockList([]);
+    vi.spyOn(api, 'post').mockRejectedValue(
+      new ApiError(422, 'A description is required.'),
+    );
+    render(<CareerPage />);
+
+    await screen.findByText('No accomplishments yet.');
+    fireEvent.click(screen.getByRole('button', { name: 'Add accomplishment' }));
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Add accomplishment',
+    });
+    fireEvent.change(within(dialog).getByLabelText('Date'), {
+      target: { value: '2026-03-10' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Company name'), {
+      target: { value: 'New Co' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Description'), {
+      target: { value: 'Shipped the billing rewrite.' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText('A description is required.'),
+    ).toBeInTheDocument();
+  });
+
+  it('surfaces a generic save failure without an API error', async () => {
+    mockList([]);
+    vi.spyOn(api, 'post').mockRejectedValue(new Error('down'));
+    render(<CareerPage />);
+
+    await screen.findByText('No accomplishments yet.');
+    fireEvent.click(screen.getByRole('button', { name: 'Add accomplishment' }));
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Add accomplishment',
+    });
+    fireEvent.change(within(dialog).getByLabelText('Date'), {
+      target: { value: '2026-03-10' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Company name'), {
+      target: { value: 'New Co' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Description'), {
+      target: { value: 'Shipped the billing rewrite.' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText('Failed to save the accomplishment.'),
+    ).toBeInTheDocument();
+  });
+
+  it('surfaces a generic delete failure without an API error', async () => {
+    mockList([newer]);
+    vi.spyOn(api, 'delete').mockRejectedValue(new Error('down'));
+    render(<CareerPage />);
+
+    await screen.findByText('Shipped the billing rewrite.');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(
+      await screen.findByText('Failed to delete the accomplishment.'),
     ).toBeInTheDocument();
   });
 });

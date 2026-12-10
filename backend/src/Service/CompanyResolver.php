@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Entity\Company;
 use App\Entity\User;
+use App\Exception\DomainValidationException;
 use App\Repository\CompanyRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -25,23 +26,25 @@ class CompanyResolver
 
     /**
      * @param array<string, mixed> $data
+     *
+     * @throws DomainValidationException
      */
-    public function resolve(array $data, User $user): CompanyResolution
+    public function resolve(array $data, User $user): ?Company
     {
         if (array_key_exists('companyId', $data) && null !== $data['companyId'] && '' !== $data['companyId']) {
-            $company = $this->companyRepository->find((int) $data['companyId']);
-            if (null === $company || $company->getUser()?->getId() !== $user->getId()) {
-                return new CompanyResolution(null, 'Company not found.');
+            $company = $this->companyRepository->findOneForUser((int) $user->getId(), (int) $data['companyId']);
+            if (null === $company) {
+                throw new DomainValidationException('Company not found.');
             }
 
-            return new CompanyResolution($company);
+            return $company;
         }
 
         if (array_key_exists('companyName', $data) && null !== $data['companyName'] && '' !== trim((string) $data['companyName'])) {
-            return new CompanyResolution($this->findOrCreate($user, trim((string) $data['companyName'])));
+            return $this->findOrCreate($user, trim((string) $data['companyName']));
         }
 
-        return new CompanyResolution(null);
+        return null;
     }
 
     public function findOrCreate(User $user, string $name): Company

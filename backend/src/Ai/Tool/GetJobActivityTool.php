@@ -26,14 +26,9 @@ final class GetJobActivityTool implements Tool
 
     public function schema(): array
     {
-        return [
-            'type' => 'object',
-            'properties' => [
-                'activityId' => ['type' => 'integer', 'minimum' => 1],
-            ],
-            'required' => ['activityId'],
-            'additionalProperties' => false,
-        ];
+        return Schemas::object([
+            'activityId' => ['type' => 'integer', 'minimum' => 1],
+        ], ['activityId']);
     }
 
     public function __invoke(User $user, array $args): ToolResult
