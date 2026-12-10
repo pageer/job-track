@@ -12,6 +12,15 @@ security:
         dev:
             pattern: ^/(_profiler|_wdt|assets|build)/
             security: false
+        mcp:
+            # MCP endpoint: bearer-token auth (see ApiTokenAuthenticator), not
+            # the session cookie the SPA uses. Stateless — no session is read
+            # or written on /mcp.
+            pattern: ^/mcp
+            stateless: true
+            provider: app_user_provider
+            custom_authenticator: App\Security\ApiTokenAuthenticator
+            entry_point: App\Security\ApiTokenAuthenticator
         main:
             lazy: true
             provider: app_user_provider
@@ -24,6 +33,12 @@ security:
     access_control:
         - { path: ^/api/(auth/login|setup), roles: PUBLIC_ACCESS }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
+        # /mcp must be HTTPS in production. The channel comes from the
+        # MCP_REQUIRES_CHANNEL env var so local development (plain HTTP on the
+        # PHP dev server) stays unencumbered: production sets
+        # MCP_REQUIRES_CHANNEL=https in backend/.env(.local). Ordered BEFORE
+        # the catch-all below — access_control stops at the first match.
+        - { path: ^/mcp, requires_channel: '%env(MCP_REQUIRES_CHANNEL)%' }
         - { path: ^/setup, roles: PUBLIC_ACCESS }
         - { path: ^/, roles: PUBLIC_ACCESS }
 

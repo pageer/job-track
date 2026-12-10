@@ -365,12 +365,7 @@ class AiExtractor
 
     private function validUrl(mixed $value): ?string
     {
-        $value = $this->compact($value, 2048);
-        if (null === $value || false === filter_var($value, FILTER_VALIDATE_URL)) {
-            return null;
-        }
-
-        return $value;
+        return WebUrl::sanitize($this->compact($value, 2048));
     }
 
     private function compact(mixed $value, int $maxLength = 0): ?string

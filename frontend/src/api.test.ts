@@ -86,6 +86,48 @@ describe('api client', () => {
     expect(data.status).toBe('applied');
   });
 
+  it('treats malformed JSON as null rather than failing the request', async () => {
+    fetchMock.mockResolvedValue(
+      new Response('{bad-json', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    await expect(api.get('/api/jobs/1')).resolves.toBeNull();
+  });
+
+  it('sends FormData without setting a JSON content type', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}));
+    const formData = new FormData();
+    formData.set('file', 'hello');
+
+    await api.postForm('/api/upload', formData);
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe(formData);
+    expect(init.headers.get('Content-Type')).toBeNull();
+  });
+
+  it('treats a missing content type as text', async () => {
+    fetchMock.mockResolvedValue(
+      new Response('plain text', { status: 200, headers: {} }),
+    );
+
+    await expect(api.get('/api/jobs/1')).resolves.toBe('plain text');
+  });
+
+  it('treats unreadable text as null rather than failing the request', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      headers: new Headers(),
+      text: () => Promise.reject(new Error('unreadable')),
+    } as unknown as Response);
+
+    await expect(api.get('/api/jobs/1')).resolves.toBeNull();
+  });
+
   it('throws an ApiError carrying the server error message', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ error: 'Not allowed' }, 400));
     const err = await api.post('/api/jobs', {}).catch((e: unknown) => e);

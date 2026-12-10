@@ -2,11 +2,11 @@
 
 namespace App\Controller;
 
-use App\Entity\Company;
 use App\Entity\Person;
 use App\Entity\User;
-use App\Repository\CompanyRepository;
+use App\Exception\DomainValidationException;
 use App\Repository\PersonRepository;
+use App\Service\PersonService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -19,7 +19,7 @@ class PersonController extends AbstractController
 {
     public function __construct(
         private PersonRepository $personRepository,
-        private CompanyRepository $companyRepository,
+        private PersonService $personService,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -51,30 +51,12 @@ class PersonController extends AbstractController
         $user = $this->getUser();
         $data = $request->toArray();
 
-        $name = trim((string) ($data['name'] ?? ''));
-        if ('' === $name) {
-            return $this->json(['error' => 'A name is required.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        try {
+            $person = $this->personService->create($user, $data);
+        } catch (DomainValidationException $exception) {
+            return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        $email = $this->nullableString($data['email'] ?? null);
-        if (null !== $email && false === filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            return $this->json(['error' => 'Please provide a valid email address.'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-
-        ['company' => $company, 'error' => $companyError] = $this->resolveCompany($data, $user);
-        if (null !== $companyError) {
-            return $this->json(['error' => $companyError], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-
-        $person = new Person();
-        $person->setUser($user);
-        $person->setName($name);
-        $person->setCompany($company);
-        $person->setEmail($email);
-        $person->setLinkedInUrl($this->nullableString($data['linkedInUrl'] ?? null));
-        $person->setNotes($this->nullableString($data['notes'] ?? null));
-
-        $this->entityManager->persist($person);
         $this->entityManager->flush();
 
         return $this->json($person, Response::HTTP_CREATED, [], ['groups' => ['person.list', 'contact.read']]);
@@ -92,36 +74,10 @@ class PersonController extends AbstractController
         $user = $this->getUser();
         $data = $request->toArray();
 
-        if (array_key_exists('name', $data)) {
-            $name = trim((string) $data['name']);
-            if ('' === $name) {
-                return $this->json(['error' => 'A name is required.'], Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-            $person->setName($name);
-        }
-
-        if (array_key_exists('email', $data)) {
-            $email = $this->nullableString($data['email']);
-            if (null !== $email && false === filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                return $this->json(['error' => 'Please provide a valid email address.'], Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-            $person->setEmail($email);
-        }
-
-        if (array_key_exists('linkedInUrl', $data)) {
-            $person->setLinkedInUrl($this->nullableString($data['linkedInUrl']));
-        }
-
-        if (array_key_exists('notes', $data)) {
-            $person->setNotes($this->nullableString($data['notes']));
-        }
-
-        if (array_key_exists('companyId', $data) || array_key_exists('companyName', $data)) {
-            ['company' => $company, 'error' => $companyError] = $this->resolveCompany($data, $user);
-            if (null !== $companyError) {
-                return $this->json(['error' => $companyError], Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-            $person->setCompany($company);
+        try {
+            $person = $this->personService->update($person, $user, $data);
+        } catch (DomainValidationException $exception) {
+            return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         $this->entityManager->flush();
@@ -149,46 +105,6 @@ class PersonController extends AbstractController
         $user = $this->getUser();
         $person = $this->personRepository->find($id);
 
-        return null !== $person && $person->getUser()->getId() === $user->getId() ? $person : null;
-    }
-
-    /**
-     * @param array<string, mixed> $data
-     * @return array{company: Company|null, error: string|null}
-     */
-    private function resolveCompany(array $data, User $user): array
-    {
-        if (array_key_exists('companyId', $data) && null !== $data['companyId'] && '' !== $data['companyId']) {
-            $company = $this->companyRepository->find((int) $data['companyId']);
-            if (null === $company || $company->getUser()->getId() !== $user->getId()) {
-                return ['company' => null, 'error' => 'Company not found.'];
-            }
-
-            return ['company' => $company, 'error' => null];
-        }
-
-        if (array_key_exists('companyName', $data) && null !== $data['companyName'] && '' !== trim((string) $data['companyName'])) {
-            $name = trim((string) $data['companyName']);
-            $company = $this->companyRepository->findByNameForUser($name, $user->getId());
-            if (null === $company) {
-                $company = new Company();
-                $company->setUser($user);
-                $company->setName($name);
-                $this->entityManager->persist($company);
-            }
-
-            return ['company' => $company, 'error' => null];
-        }
-
-        return ['company' => null, 'error' => null];
-    }
-
-    private function nullableString(mixed $value): ?string
-    {
-        if (null === $value || '' === $value) {
-            return null;
-        }
-
-        return (string) $value;
+        return null !== $person && $person->getUser()?->getId() === $user->getId() ? $person : null;
     }
 }

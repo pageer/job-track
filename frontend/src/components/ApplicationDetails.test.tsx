@@ -144,4 +144,24 @@ describe('ApplicationDetails', () => {
     expect(screen.getByText('None')).toBeInTheDocument();
     expect(screen.getByText('Follow up on Monday.')).toBeInTheDocument();
   });
+
+  it('renders a linked resume with a clear action', () => {
+    const { onClearResume } = renderDetails({
+      resumeKind: 'link',
+      resumeLinkUrl: 'https://example.com/cv.pdf',
+    });
+
+    expect(
+      screen.getByRole('link', { name: 'https://example.com/cv.pdf' }),
+    ).toHaveAttribute('href', 'https://example.com/cv.pdf');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(onClearResume).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to # when a linked resume has no URL', () => {
+    renderDetails({ resumeKind: 'link', resumeLinkUrl: null });
+
+    const clear = screen.getByRole('button', { name: 'Clear' });
+    expect(clear.previousElementSibling).toHaveAttribute('href', '#');
+  });
 });

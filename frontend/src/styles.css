@@ -607,7 +607,8 @@ a:hover {
   font-weight: 500;
 }
 
-.folder-list {
+.folder-list,
+.token-list {
   list-style: none;
   margin: 0.75rem 0;
   padding: 0;
@@ -616,7 +617,8 @@ a:hover {
   gap: 0.5rem;
 }
 
-.folder-row {
+.folder-row,
+.token-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -634,6 +636,73 @@ a:hover {
 
 .profile-card .form {
   margin-top: 0.75rem;
+}
+
+/* API tokens (MCP bearer credentials) */
+
+.token-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.token-label {
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.token-expired {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-danger);
+  text-transform: uppercase;
+}
+
+.token-meta {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.token-meta code {
+  font-size: 0.8125rem;
+}
+
+.token-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.token-reveal {
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.token-notice {
+  margin: 0 0 0.5rem;
+  font-weight: 500;
+}
+
+.token-plaintext {
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+
+@media (max-width: 599px) {
+  .token-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .token-actions {
+    justify-content: flex-end;
+  }
 }
 
 .card-link {

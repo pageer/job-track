@@ -5,8 +5,10 @@ namespace App\Controller;
 use App\Entity\Contact;
 use App\Entity\Person;
 use App\Entity\User;
+use App\Exception\DomainValidationException;
 use App\Repository\ContactRepository;
 use App\Repository\PersonRepository;
+use App\Service\ContactService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -19,6 +21,7 @@ class ContactController extends AbstractController
     public function __construct(
         private ContactRepository $contactRepository,
         private PersonRepository $personRepository,
+        private ContactService $contactService,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -42,20 +45,12 @@ class ContactController extends AbstractController
             return $this->json(['error' => 'Person not found.'], Response::HTTP_NOT_FOUND);
         }
 
-        $data = $request->toArray();
-
-        $date = $this->parseDate($data['date'] ?? null);
-        if (null === $date) {
-            return $this->json(['error' => 'A valid date (YYYY-MM-DD) is required.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        try {
+            $contact = $this->contactService->create($person, $request->toArray());
+        } catch (DomainValidationException $exception) {
+            return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        $contact = new Contact();
-        $contact->setPerson($person);
-        $contact->setDate($date);
-        $contact->setDescription($this->nullableString($data['description'] ?? null));
-        $contact->setNeedsFollowUp(true === ($data['needsFollowUp'] ?? false));
-
-        $this->entityManager->persist($contact);
         $this->entityManager->flush();
 
         return $this->json($contact, Response::HTTP_CREATED, [], ['groups' => ['contact.read']]);
@@ -69,22 +64,10 @@ class ContactController extends AbstractController
             return $this->json(['error' => 'Contact not found.'], Response::HTTP_NOT_FOUND);
         }
 
-        $data = $request->toArray();
-
-        if (array_key_exists('date', $data)) {
-            $date = $this->parseDate($data['date']);
-            if (null === $date) {
-                return $this->json(['error' => 'The date must be a valid date (YYYY-MM-DD).'], Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-            $contact->setDate($date);
-        }
-
-        if (array_key_exists('description', $data)) {
-            $contact->setDescription($this->nullableString($data['description']));
-        }
-
-        if (array_key_exists('needsFollowUp', $data)) {
-            $contact->setNeedsFollowUp(true === $data['needsFollowUp']);
+        try {
+            $contact = $this->contactService->update($contact, $request->toArray());
+        } catch (DomainValidationException $exception) {
+            return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         $this->entityManager->flush();
@@ -112,7 +95,7 @@ class ContactController extends AbstractController
         $user = $this->getUser();
         $person = $this->personRepository->find($personId);
 
-        return null !== $person && $person->getUser()->getId() === $user->getId() ? $person : null;
+        return null !== $person && $person->getUser()?->getId() === $user->getId() ? $person : null;
     }
 
     private function findOwnedContact(int $personId, int $id): ?Contact
@@ -126,25 +109,5 @@ class ContactController extends AbstractController
             && $contact->getPerson()?->getUser()?->getId() === $user->getId()
             ? $contact
             : null;
-    }
-
-    private function parseDate(mixed $value): ?\DateTimeImmutable
-    {
-        if (null === $value || '' === $value || !is_string($value)) {
-            return null;
-        }
-
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-
-        return false === $date ? null : $date;
-    }
-
-    private function nullableString(mixed $value): ?string
-    {
-        if (null === $value || '' === $value) {
-            return null;
-        }
-
-        return (string) $value;
     }
 }
